@@ -2536,6 +2536,15 @@ default: 予以保修 : 保修的所有条件均已满足。
     // TiebreakCaseV7: a side proposes or approves the reviewer after a dispute starts
     proposeReviewer: (id, asFiler, reviewer) => keccak256(encode(["string", "uint256", "bool", "address"], ["PROPOSE_REVIEWER", id, asFiler, reviewer])),
     approveReviewer: (id, asFiler, reviewer) => keccak256(encode(["string", "uint256", "bool", "address"], ["APPROVE_REVIEWER", id, asFiler, reviewer])),
+    // TiebreakCaseV8: an appointment is a reviewer (a wallet or a passkey account) plus a fingerprint of the fee terms; each action names both
+    appt: {
+      propose: (id, asFiler, r, terms) => keccak256(encode(["string", "uint256", "bool", PARTY, "bytes32"], ["PROPOSE_REVIEWER", id, asFiler, [r.wallet, r.passkey], terms])),
+      approve: (id, asFiler, r, terms) => keccak256(encode(["string", "uint256", "bool", PARTY, "bytes32"], ["APPROVE_REVIEWER", id, asFiler, [r.wallet, r.passkey], terms])),
+      accept: (id, r, terms, volunteer) => keccak256(encode(["string", "uint256", PARTY, "bytes32", "bool"], ["ACCEPT_APPOINTMENT", id, [r.wallet, r.passkey], terms, volunteer])),
+      decline: (id, r, terms) => keccak256(encode(["string", "uint256", PARTY, "bytes32"], ["DECLINE_APPOINTMENT", id, [r.wallet, r.passkey], terms])),
+      review: (id, r, terms, answers) => keccak256(encode(["string", "uint256", PARTY, "bytes32", "uint64"], ["REVIEW", id, [r.wallet, r.passkey], terms, answers])),
+      evidence: (id, question, hash, note) => keccak256(encode(["string", "uint256", "uint8", "bytes32", "bytes32"], ["REVIEWER_EVIDENCE", id, question, hash, hex(keccak256(utf8(note)))]))
+    },
     cancelAgreement: id => keccak256(encode(["string", "uint256"], ["CANCEL_AGREEMENT", id])),
     accept: (id, termsDigest) => keccak256(encode(["string", "uint256", "bytes32"], ["ACCEPT_AGREEMENT", id, hex(termsDigest)])),
     addKey: key => keccak256(encode(["string", "uint256", "uint256", "bytes32"], ["ADD_KEY", key.x, key.y, key.rpIdHash])),
@@ -4295,7 +4304,8 @@ MY POLICY:
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const ZERO = "0x" + "0".repeat(40), DAY = 86400, STORE = "lgtie.cards";
   const P = () => window.TB_PASSKEYS, D = () => window.TB_DEAL, W = () => window.TB_WALLET;
-  const on = () => !!(CFG.v8 && CFG.v8.agreements && CFG.v8.agreements !== ZERO && P() && P().canCards && P().canCards());
+  const V8 = () => CFG.v9 && CFG.v9.agreements ? CFG.v9 : CFG.v8;   // the card registry (AgreementRegistryV4) is the same in v8 and v9
+  const on = () => !!(V8() && V8().agreements && V8().agreements !== ZERO && P() && P().canCards && P().canCards());
   const hx = n => "0x" + BigInt(n).toString(16).padStart(64, "0");
   const b64 = o => K.b64u(K.utf8(JSON.stringify(o))), unb64 = s => JSON.parse(new TextDecoder().decode(K.unb64u(s)));
   const short = a => String(a).slice(0, 6) + "…" + String(a).slice(-4);
@@ -4310,7 +4320,7 @@ MY POLICY:
   const keyOf = claim => { const c = P().parseClaim(claim); return {x: c.x, y: c.y, rpIdHash: String(c.rpIdHash).toLowerCase(), handleHash: String(c.handleHash).toLowerCase()}; };
   const termsTuple = t => ({ruleSetId: Number(t.r), termsHash: t.h, reviewer: t.v, answerWindow: Number(t.a), reviewWindow: Number(t.w), expiry: Number(t.e), salt: t.s});
   const dealOf = C => { const r = D().parseDeal(C.d); return r.deal || null; };
-  const digestOf = C => { const d = dealOf(C); return K.hex(K.cardDigest({chainId: CFG.chainId, registry: CFG.v8.agreements, keyA: keyOf(d.k), keyB: keyOf(C.k), t: termsTuple(C.t)})); };
+  const digestOf = C => { const d = dealOf(C); return K.hex(K.cardDigest({chainId: CFG.chainId, registry: V8().agreements, keyA: keyOf(d.k), keyB: keyOf(C.k), t: termsTuple(C.t)})); };
   async function termsFor(d) {
     const rule = D().ruleOf(d); if (!rule) throw new Error("These rules are not published on X Layer yet, so a signed card cannot use them.");
     const salt = K.hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -4357,7 +4367,7 @@ MY POLICY:
   }
 
   // ---------- reading the chain ----------
-  async function recorded(C) { try { const r = await rpc("eth_call", [{to: CFG.v8.agreements, data: enc("anchoredAs", ["bytes32"], [digestOf(C)])}, "latest"]); return Number(BigInt(r)); } catch { return null; } }
+  async function recorded(C) { try { const r = await rpc("eth_call", [{to: V8().agreements, data: enc("anchoredAs", ["bytes32"], [digestOf(C)])}, "latest"]); return Number(BigInt(r)); } catch { return null; } }
 
   // ---------- the card page ----------
   async function page(blob) {
@@ -4402,8 +4412,8 @@ MY POLICY:
       const m = $("#cd-msg"); $("#cd-rec").disabled = true; m.className = "small mute"; m.textContent = "Checking it would succeed…";
       try {
         const from = await W().connect(), data = anchorData(C);
-        try { await rpc("eth_call", [{from, to: CFG.v8.agreements, data}, "latest"]); } catch (e) { throw new Error(friendly(e)); }
-        m.textContent = "Confirm in your wallet…"; const rc = await W().send(CFG.v8.agreements, data);
+        try { await rpc("eth_call", [{from, to: V8().agreements, data}, "latest"]); } catch (e) { throw new Error(friendly(e)); }
+        m.textContent = "Confirm in your wallet…"; const rc = await W().send(V8().agreements, data);
         await page(blob); main.insertAdjacentHTML("afterbegin", `<div class="note ok-note">✓ Recorded. <a href="${CFG.explorer}/tx/${rc.transactionHash}" target="_blank" rel="noopener">${rc.transactionHash.slice(0, 12)}…</a></div>`);
       } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); $("#cd-rec").disabled = false; }
     };
@@ -4639,7 +4649,7 @@ MY POLICY:
   "use strict";
   const K = window.TB_PK, CFG = window.TB_CONFIG, W = () => window.TB_WALLET, main = document.querySelector("#main"), $ = s => document.querySelector(s);
   const ZERO = "0x" + "0".repeat(40);
-  const V5 = () => [CFG.v8, CFG.v7, CFG.v6, CFG.v5].find(c => c && c.billing) || {}, deployed = () => !!(V5().billing && V5().billing !== ZERO && V5().cases && V5().cases !== ZERO);
+  const V5 = () => [CFG.v9, CFG.v8, CFG.v7, CFG.v6, CFG.v5].find(c => c && c.billing) || {}, deployed = () => !!(V5().billing && V5().billing !== ZERO && V5().cases && V5().cases !== ZERO);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const short = a => a.slice(0, 6) + "…" + a.slice(-4);
   const enc = (name, types = [], vals = []) => K.hex(K.call(name, types, vals));
@@ -4723,7 +4733,7 @@ MY POLICY:
         <li>${inf.live ? `Every payment goes straight to <code>${esc(inf.treasury)}</code>.` : "Every payment goes straight to LGtie's address."} The billing contract never holds any money, and a test checks that after every kind of payment it holds exactly nothing.</li>
         <li>Prices can be changed, but never above caps written into the contract: at most 10 USDT per case, 500 per month and 5,000 per year. The reviewer's own fee, if any, is agreed and paid directly between the parties, and LGtie takes no cut of it.</li>
         <li>A plan does not renew by itself, because there is no server to charge you. Subscribe again before it ends; time is added on top. Switching to a higher plan starts it now and does not refund the rest of the old one.</li>
-        <li>The contracts are unaudited. Everything recorded is public.</li>${(() => { const act = (V5().billing || "").toLowerCase(), old = [CFG.v7, CFG.v6, CFG.v5].filter(c => c && c.billing && c.billing.toLowerCase() !== act).map(c => c.billing); return old.length && act ? `<li>New cases now open on a newer contract with its own billing. A plan bought earlier, on ${old.map(a => `<code>${short(a)}</code>`).join(" or ")}, does not cover them: subscribe again here.</li>` : ""; })()}</ul></div>`;
+        <li>The contracts are unaudited. Everything recorded is public.</li>${(() => { const act = (V5().billing || "").toLowerCase(), old = [CFG.v8, CFG.v7, CFG.v6, CFG.v5].filter(c => c && c.billing && c.billing.toLowerCase() !== act).map(c => c.billing); return old.length && act ? `<li>New cases now open on a newer contract with its own billing. A plan bought earlier, on ${old.map(a => `<code>${short(a)}</code>`).join(" or ")}, does not cover them: subscribe again here.</li>` : ""; })()}</ul></div>`;
     const msg = (t, cls) => { const m = $("#minebody"); if (m) m.innerHTML = `<p class="small ${cls || "mute"}">${esc(t)}</p>`; };
     const showPlan = async () => {
       try {
@@ -4769,21 +4779,22 @@ MY POLICY:
   const live = c => !!(c && c.cases && c.cases !== ZERO);
   const V2AG = () => (CFG.v4 || {}).agreements;
   const ERAS = () => { const out = [];
-    [["v8", CFG.v8], ["v7", CFG.v7]].forEach(([tag, c]) => { if (live(c)) out.push({tag, cases: c.cases, ag: c.agreements}); });
+    [["v9", CFG.v9], ["v8", CFG.v8], ["v7", CFG.v7]].forEach(([tag, c]) => { if (live(c)) out.push({tag, cases: c.cases, ag: c.agreements}); });
     [["v6", CFG.v6], ["v5", CFG.v5]].forEach(([tag, c]) => { if (live(c)) out.push({tag, cases: c.cases, ag: V2AG()}); });
     if (CFG.v4 && CFG.v4.cases) out.push({tag: "v4", cases: CFG.v4.cases, ag: V2AG()});
     return out; };
   const ACTIVE = () => ERAS()[0] || null;
   const same = (x, y) => !!x && !!y && x.toLowerCase() === y.toLowerCase();
   const activeAg = () => (ACTIVE() && ACTIVE().ag) || V2AG();
-  const canProposeSigned = () => !!ACTIVE() && (ACTIVE().tag === "v7" || ACTIVE().tag === "v8");   // AgreementRegistryV3 and later have proposeSigned
-  const canCards = () => !!ACTIVE() && ACTIVE().tag === "v8";   // AgreementRegistryV4 has anchor (agreement cards)
+  const canProposeSigned = () => !!ACTIVE() && ["v7", "v8", "v9"].includes(ACTIVE().tag);   // AgreementRegistryV3 and later have proposeSigned
+  const canCards = () => !!ACTIVE() && (ACTIVE().tag === "v8" || ACTIVE().tag === "v9");   // AgreementRegistryV4 has anchor (agreement cards)
+  const canAppointments = () => !!ACTIVE() && ACTIVE().tag === "v9";   // TiebreakCaseV8: a reviewer can be a passkey account, and an appointment carries fee terms   // AgreementRegistryV4 has anchor (agreement cards)
   /// Eras before the active one (their case contract differs), newest first.
   const OLDER = () => { const act = ACTIVE(); return act ? ERAS().slice(1).filter(e => !same(e.cases, act.cases)).map(e => ({tag: e.tag, addr: e.cases, ag: e.ag})) : []; };
   const eraOf = tag => OLDER().find(o => o.tag === tag);
   /// A short tag for an agreement registry other than the active one: v7 (AgreementRegistryV3) or v2.
-  const regTag = ag => same(ag, (CFG.v7 || {}).agreements) ? "v7" : "v2";
-  let LEGACY = null; window.addEventListener("hashchange", () => { if (!/^#pk\/(v[4567]case|v[27]agreement)\//.test(location.hash)) LEGACY = null; });
+  const regTag = ag => same(ag, activeAg()) ? "" : same(ag, (CFG.v7 || {}).agreements) ? "v7" : "v2";
+  let LEGACY = null; window.addEventListener("hashchange", () => { if (!/^#pk\/(v[45678]case|v[27]agreement)\//.test(location.hash)) LEGACY = null; });
   const legacyCases = async () => (await Promise.all(OLDER().map(async o => (await scan(o.addr, id => call(o.addr, enc("get", ["uint256"], [id])).then(decodeCase)).catch(() => [])).map(c => ({...c, legacy: o.tag}))))).flat();
   /// Agreements in registries older than the active one (V3 and/or V2).
   const legacyAgreements = async () => { const regs = []; OLDER().forEach(o => { if (o.ag && !same(o.ag, activeAg()) && !regs.some(r => same(r, o.ag))) regs.push(o.ag); });
@@ -4808,7 +4819,12 @@ MY POLICY:
   const readKey = async (id, i) => { const w = words(await call(V4().passkeys, enc("keyAt", ["uint256", "uint256"], [id, i]))); return {x: w[0], y: w[1], rpIdHash: "0x" + w[2].toString(16).padStart(64, "0")}; };
   const readKeyCount = async id => Number(words(await call(V4().passkeys, enc("keyCount", ["uint256"], [id])))[0]);
   function decodeAgreement(h) { const w = words(h); return {proposer: {wallet: addrOf(w[0]), passkey: w[1]}, counterparty: {wallet: addrOf(w[2]), passkey: w[3]}, ruleSetId: Number(w[4]), termsHash: "0x" + w[5].toString(16).padStart(64, "0"), reviewer: addrOf(w[6]), answerWindow: Number(w[7]), reviewWindow: Number(w[8]), proposedAt: Number(w[9]), acceptedAt: Number(w[10]), cancelled: w[11] === 1n}; }
-  function decodeCase(h) { const w = words(h); return {ruleSetId: Number(w[0]), filer: {wallet: addrOf(w[1]), passkey: w[2]}, decider: {wallet: addrOf(w[3]), passkey: w[4]}, reviewer: addrOf(w[5]), filerOp: addrOf(w[6]), deciderOp: addrOf(w[7]), evidenceHash: w[8], agreementId: Number(w[9]), openedAt: Number(w[10]), answerBy: Number(w[11]), reviewWindow: Number(w[12]), reviewBy: Number(w[13]),
+  /// TiebreakCaseV8: the reviewer is two words (a wallet or a passkey account) and the appointment adds the fee-terms fingerprint, so the case is 33 words.
+  /// `reviewer` stays the wallet address (empty for a passkey reviewer), so code written for earlier cases keeps working; `reviewerPasskey` is the account id.
+  function decodeCaseV8(w) { return {v8: true, ruleSetId: Number(w[0]), filer: {wallet: addrOf(w[1]), passkey: w[2]}, decider: {wallet: addrOf(w[3]), passkey: w[4]}, reviewer: addrOf(w[5]), reviewerPasskey: w[6], filerOp: addrOf(w[7]), deciderOp: addrOf(w[8]), evidenceHash: w[9], agreementId: Number(w[10]), openedAt: Number(w[11]), answerBy: Number(w[12]), reviewWindow: Number(w[13]), reviewBy: Number(w[14]),
+    filerAnswers: w[15], deciderAnswers: w[16], filerIn: w[17] === 1n, deciderIn: w[18] === 1n, disputed: w[19], finalAnswers: w[20], result: Number(w[21]), filerOk: w[22] === 1n, deciderOk: w[23] === 1n, accepted: w[24] === 1n, reviewerAcked: w[24] === 1n, volunteer: w[25] === 1n, acceptRequired: w[26] === 1n,
+    termsHash: "0x" + w[27].toString(16).padStart(64, "0"), autoMask: w[29], autoBits: w[30], evMask: w[31], status: Number(w[32])}; }
+  function decodeCase(h) { const w = words(h); if (w.length >= 33) return decodeCaseV8(w); return {ruleSetId: Number(w[0]), filer: {wallet: addrOf(w[1]), passkey: w[2]}, decider: {wallet: addrOf(w[3]), passkey: w[4]}, reviewer: addrOf(w[5]), filerOp: addrOf(w[6]), deciderOp: addrOf(w[7]), evidenceHash: w[8], agreementId: Number(w[9]), openedAt: Number(w[10]), answerBy: Number(w[11]), reviewWindow: Number(w[12]), reviewBy: Number(w[13]),
     filerAnswers: w[14], deciderAnswers: w[15], filerIn: w[16] === 1n, deciderIn: w[17] === 1n, disputed: w[18], finalAnswers: w[19], result: Number(w[20]), filerOk: w[21] === 1n, deciderOk: w[22] === 1n, reviewerAcked: w[23] === 1n, ...(w.length >= 28 ? {autoMask: w[24], autoBits: w[25], evMask: w[26], status: Number(w[27])} : {autoMask: 0n, autoBits: 0n, evMask: 0n, status: Number(w[24])})}; }   /* V6 adds autoMask, autoBits, evMask before status */
   const readEvidence = async id => {
     const n = Number(words(await call(V4().cases, enc("evidenceCount", ["uint256"], [id])))[0]), out = [];
@@ -4942,9 +4958,9 @@ MY POLICY:
     const list = $("#list"); list.innerHTML = `<p class="mute">Reading from X Layer…</p>`;
     const [ags, cases] = await Promise.all([scan(V4().agreements, readAgreement), scan(V4().cases, readCase)]);
     const mineAg = ags.filter(a => a.counterparty.passkey === BigInt(accountId) || a.proposer.passkey === BigInt(accountId));
-    const mineCases = cases.filter(c => c.filer.passkey === BigInt(accountId) || c.decider.passkey === BigInt(accountId));
+    const mineCases = cases.filter(c => c.filer.passkey === BigInt(accountId) || c.decider.passkey === BigInt(accountId) || (c.v8 && c.reviewerPasskey === BigInt(accountId)));
     list.innerHTML = `<h2>Agreements</h2><div id="ags">${mineAg.length ? "" : `<p class="mute">None yet.</p>`}</div><h2>Cases</h2><div id="cs">${mineCases.length ? "" : `<p class="mute">None yet.</p>`}</div>`;
-    mineAg.forEach(a => agreementCard(a, accountId, credentialId)); mineCases.forEach(c => caseCard(c, accountId, credentialId));
+    mineAg.forEach(a => agreementCard(a, accountId, credentialId)); mineCases.forEach(c => (c.v8 && c.reviewerPasskey === BigInt(accountId) && c.filer.passkey !== BigInt(accountId) && c.decider.passkey !== BigInt(accountId)) ? reviewerCaseCard(c, accountId, credentialId) : caseCard(c, accountId, credentialId));
     if (canProposeSigned()) list.insertAdjacentElement("afterbegin", proposeCard(accountId, credentialId));
   }
   /// AgreementRegistryV3: a passkey account proposes an agreement. The person signs every term here; whoever submits the signed link pays the network fee.
@@ -5026,6 +5042,93 @@ MY POLICY:
     // what they said, what the chain shows, and how the fee works, for the reviewer now proposed
     if (has && window.TB_DIRECTORY) { const info = document.createElement("div"); info.className = "rv-info"; box.appendChild(info); window.TB_DIRECTORY.appointmentInfo(c.reviewer, [window.TB_DIRECTORY.partyKey(c.filer), window.TB_DIRECTORY.partyKey(c.decider)].filter(Boolean)).then(h => { if (info.isConnected) info.innerHTML = h; }).catch(() => {}); }
   }
+  // ---------- TiebreakCaseV8: appointments with fee terms, and reviewers who use a passkey (docs/WAVE2-DESIGN.md) ----------
+  const ARRANGE = {split: "split between the two sides", sponsored: "paid by the business", volunteer: "volunteer, no fee"};
+  const hasReviewer = c => !isZero(c.reviewer) || (c.reviewerPasskey || 0n) > 0n;
+  const partyOf = c => ({wallet: isZero(c.reviewer) ? ZERO : c.reviewer, passkey: c.reviewerPasskey || 0n});
+  const whoIs = r => r.passkey > 0n ? "passkey account #" + r.passkey : short(r.wallet);
+  /// The exact text of the fee terms. Its fingerprint is what both sides approve and the reviewer accepts; the text itself travels with the people, never the chain.
+  const apptText = ({caseId, who, arrangement, amount, how}) => ["LGtie reviewer appointment", "Case: #" + caseId, "Reviewer: " + who, "Fee: " + ARRANGE[arrangement] + (arrangement !== "volunteer" && amount ? " (" + amount + ")" : ""), how ? "How it is paid: " + how : "", "Payment is made directly between the people and the reviewer. LGtie does not hold it and cannot enforce it."].filter(Boolean).join("\n");
+  const ZERO32 = "0x" + "0".repeat(64);
+  const rememberTerms = async t => { const h = await hashText(t); try { localStorage.setItem("lgtie.terms." + h, t); } catch (e) {} return h; };
+  const recallTerms = h => { try { return localStorage.getItem("lgtie.terms." + h) || ""; } catch (e) { return ""; } };
+  /// A reviewer typed as a wallet address (0x…) or a passkey account number (12, or #12).
+  function parseReviewer(v) { v = String(v || "").trim(); if (isAddr(v) && !isZero(v)) return {wallet: v, passkey: 0n}; const m = /^#?\s*(\d{1,12})$/.exec(v); if (m && BigInt(m[1]) > 0n) return {wallet: ZERO, passkey: BigInt(m[1])}; throw new Error("Enter the reviewer's wallet address (0x…) or their passkey account number."); }
+  const partyTuple = r => [r.wallet, r.passkey];
+  const termsCard = (h, text) => `<p class="small mute">Terms fingerprint <code>${esc(h.slice(0, 14))}…</code>${text ? "" : " (the text is not on this phone yet)"}</p>${text ? `<pre class="small" style="white-space:pre-wrap;margin:6px 0">${esc(text)}</pre>` : ""}`;
+
+  /// The sides' view of the appointment: propose a reviewer with fee terms, approve exactly the reviewer and terms proposed, see where it stands.
+  function appointmentBox(div, c, accountId, credentialId, asFiler) {
+    const box = div.querySelector(".rvbox"); if (!box) return;
+    const has = hasReviewer(c), r = partyOf(c), myOk = asFiler ? c.filerOk : c.deciderOk, otherOk = asFiler ? c.deciderOk : c.filerOk, both = has && myOk && otherOk, locked = c.accepted && c.acceptRequired, termsKnown = c.termsHash !== ZERO32;
+    const inId = "ap-rv-" + c.id, form = () => `<details${has ? "" : " open"}><summary class="small"><b>${has ? "Propose someone else or different terms" : "Propose a reviewer"}</b></summary>
+      <label class="field"><span>The reviewer: a wallet address (0x…) or a passkey account number</span><input id="${inId}" type="text" autocomplete="off" placeholder="0x… or 12"></label>${window.TB_DIRECTORY ? `<div class="row">${window.TB_DIRECTORY.pickButton("#" + inId)}</div>` : ""}
+      <div class="fgrid2"><label class="field"><span>Who pays the reviewer</span><select class="ap-arr"><option value="split">Split between the two sides</option><option value="sponsored">Paid by the business</option><option value="volunteer">Volunteer: no fee</option></select></label><label class="field"><span>Amount (optional)</span><input class="ap-amt" type="text" maxlength="40" placeholder="For example: 20 USDT"></label></div>
+      <label class="field"><span>How it is paid (optional)</span><input class="ap-how" type="text" maxlength="80" placeholder="For example: USDT to their wallet, or bank transfer"></label>
+      <div class="row"><button class="btn small ghost" data-ap="propose" type="button">Propose and sign</button></div></details>`;
+    const status = both ? (c.accepted ? `<b>Agreed:</b> ${esc(whoIs(r))} accepted the appointment and can decide.` : `<b>Both sides approved ${esc(whoIs(r))}.</b> Waiting for them to accept (they confirm payment, or that they volunteer).`)
+      : !has ? "No reviewer yet. If you and the other side answer any question differently, you must agree on a neutral person to decide it. The reviewer can use a passkey and does not need a wallet."
+      : !myOk ? `The other side proposed <b>${esc(whoIs(r))}</b>. Check the terms below, then approve exactly that.` : `You proposed <b>${esc(whoIs(r))}</b>. Waiting for the other side to approve.`;
+    const text = has && termsKnown ? recallTerms(c.termsHash) : "";
+    box.innerHTML = `<div class="note"><b>Reviewer.</b> ${status}</div>${has ? termsCard(c.termsHash, text) : ""}
+      ${has && !myOk && !locked ? `<div class="card"><p class="small">${termsKnown ? "Paste the terms text you were sent. It must match what is recorded, or you cannot approve." : "No fee terms were recorded for this appointment."}</p>${termsKnown ? `<textarea class="ap-paste" rows="5" style="width:100%" placeholder="LGtie reviewer appointment…">${esc(text)}</textarea><p class="small ap-check"></p>` : ""}<div class="row"><button class="btn small" data-ap="approve" type="button">Approve ${esc(whoIs(r))} and these terms</button></div></div>` : ""}
+      ${locked ? `<p class="small mute">The reviewer has accepted, so this appointment is locked. Only they can step down.</p>` : form()}<div class="rv-out"></div><div class="rv-info"></div>`;
+    const out = box.querySelector(".rv-out"), run = async fn => { try { out.innerHTML = `<p class="small mute">Follow your device's prompt…</p>`; out.innerHTML = await fn(); const cp = out.querySelector("#cplink"); if (cp) cp.onclick = e => copy(cp.dataset.link, e.target); const ct = out.querySelector("#apcopy"); if (ct) ct.onclick = e => copy(ct.dataset.text, e.target); } catch (e) { out.innerHTML = `<p class="small err">${esc((e && e.message) || String(e))}</p>`; } };
+    const paste = box.querySelector(".ap-paste"), check = box.querySelector(".ap-check");
+    const verifyPaste = async () => { if (!paste) return true; const t = paste.value.trim(), ok = !!t && (await hashText(t)) === c.termsHash; if (check) { check.className = "ap-check small " + (ok ? "ok" : "err"); check.textContent = t ? (ok ? "✓ These are the terms recorded on-chain." : "This text does not match the terms recorded on-chain.") : ""; } if (ok) await rememberTerms(t); return ok; };
+    if (paste) { paste.oninput = verifyPaste; verifyPaste(); }
+    box.querySelectorAll("[data-ap]").forEach(b => b.onclick = () => run(async () => {
+      if (b.dataset.ap === "approve") {
+        if (termsKnown && !(await verifyPaste())) throw new Error("Paste the exact terms text first: it has to match what is recorded on-chain.");
+        const sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.approve(c.id, asFiler, r, c.termsHash), credentialId});
+        return packBox(V4().cases, enc("approveReviewerSigned", ["uint256", "bool", K.PARTY, "bytes32", K.SIGAUTH], [c.id, asFiler, partyTuple(r), c.termsHash, sg]), "Approve " + whoIs(r) + " and the fee terms for case #" + c.id, ZERO);
+      }
+      const rv = parseReviewer(box.querySelector("#" + inId).value), arrangement = box.querySelector(".ap-arr").value;
+      if (rv.passkey > 0n && (rv.passkey === c.filer.passkey || rv.passkey === c.decider.passkey)) throw new Error("The reviewer cannot be one of the two sides.");
+      const t = apptText({caseId: c.id, who: whoIs(rv), arrangement, amount: box.querySelector(".ap-amt").value.trim(), how: box.querySelector(".ap-how").value.trim()}), th = await rememberTerms(t);
+      const sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.propose(c.id, asFiler, rv, th), credentialId});
+      return packBox(V4().cases, enc("proposeReviewerSigned", ["uint256", "bool", K.PARTY, "bytes32", K.SIGAUTH], [c.id, asFiler, partyTuple(rv), th, sg]), "Propose " + whoIs(rv) + " as the reviewer for case #" + c.id, ZERO)
+        + `<div class="card"><p class="small"><b>Send this text to the other side and to the reviewer.</b> They need it to approve and to accept: its fingerprint is what is recorded.</p><textarea readonly rows="6" style="width:100%">${esc(t)}</textarea><div class="row"><button class="btn small ghost" id="apcopy" type="button" data-text="${esc(t)}">Copy the terms</button></div></div>`;
+    }));
+    if (has && !isZero(c.reviewer) && window.TB_DIRECTORY) window.TB_DIRECTORY.appointmentInfo(c.reviewer, [window.TB_DIRECTORY.partyKey(c.filer), window.TB_DIRECTORY.partyKey(c.decider)].filter(Boolean)).then(h => { const el = box.querySelector(".rv-info"); if (el && el.isConnected) el.innerHTML = h; }).catch(() => {});
+  }
+
+  /// A passkey reviewer's own card on My cases: see the appointment and its terms, accept or step down, and decide by signature.
+  function reviewerCaseCard(c, accountId, credentialId) {
+    const P = policyOf(c.ruleSetId); if (!P) return;
+    const r = partyOf(c), div = document.createElement("div"); div.className = "card"; const nQ = P.questions.length, dis = bits(c.disputed, nQ), text = c.termsHash !== ZERO32 ? recallTerms(c.termsHash) : "";
+    const ready = c.filerOk && c.deciderOk, canDecide = c.status === 1 && ready && (c.accepted || !c.acceptRequired);
+    div.innerHTML = `<h3>Case #${c.id}: ${esc(P.name)} <span class="badge">you are the reviewer</span></h3><p><span class="badge${c.status === 2 ? " ok" : ""}">${esc(STATUS[c.status])}</span> <span class="small mute">${c.status === 1 ? "You have until " + when(c.reviewBy) + " to decide." : ""}</span></p>
+      <p class="small">${!ready ? "The two sides have not both approved you yet." : c.accepted ? "You accepted this appointment." : "Both sides approved you. Check the terms, then accept."}</p>
+      ${c.termsHash !== ZERO32 ? `<div class="card"><p class="small">Paste the fee terms you were sent. They must match what is recorded.</p><textarea class="ap-paste" rows="5" style="width:100%">${esc(text)}</textarea><p class="small ap-check"></p></div>` : ""}
+      ${ready && !c.accepted && c.acceptRequired ? `<label class="check"><input type="checkbox" class="ap-vol"> <span>I am volunteering (no fee). Otherwise, by accepting I confirm I have been paid, or have agreed how I will be paid.</span></label><div class="row"><button class="btn" data-rc="accept" type="button">Accept this appointment</button><button class="btn ghost" data-rc="decline" type="button">Step down</button></div>` : ""}
+      ${canDecide ? `<h4>Decide the questions they answered differently</h4><div class="qs">${P.questions.map((q, i) => dis[i] ? `<div class="q"><div class="t">${i + 1}. ${esc(q.text)}</div><div class="yn" data-i="${i}"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div></div>` : "").join("")}</div>
+        <label class="field"><span>Your reasons, in plain words (at least 20 characters). Both sides can read them.</span><textarea class="rc-why" rows="4" maxlength="1000"></textarea></label>
+        <label class="check"><input type="checkbox" class="rc-coi"> <span>I have no relationship with either side that I have not declared.</span></label><div class="row"><button class="btn" data-rc="decide" type="button">Sign my decision</button></div>` : ""}
+      <div class="rc-out"></div>`;
+    $("#cs").appendChild(div);
+    const out = div.querySelector(".rc-out"), paste = div.querySelector(".ap-paste"), check = div.querySelector(".ap-check"), vals = {};
+    const verify = async () => { if (!paste) return true; const t = paste.value.trim(), ok = !!t && (await hashText(t)) === c.termsHash; if (check) { check.className = "ap-check small " + (ok ? "ok" : "err"); check.textContent = t ? (ok ? "✓ These are the terms recorded on-chain." : "This text does not match the terms recorded on-chain.") : ""; } if (ok) await rememberTerms(t); return ok; };
+    if (paste) { paste.oninput = verify; verify(); }
+    div.querySelectorAll(".yn").forEach(g => g.querySelectorAll("button").forEach(b => b.onclick = () => { vals[g.dataset.i] = b.dataset.v === "1"; g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String((x.dataset.v === "1") === vals[g.dataset.i]))); }));
+    const run = async fn => { try { out.innerHTML = `<p class="small mute">Follow your device's prompt…</p>`; out.innerHTML = await fn(); out.querySelectorAll("[data-cp]").forEach(b => b.onclick = e => copy(b.dataset.link, e.target)); } catch (e) { out.innerHTML = `<p class="small err">${esc((e && e.message) || String(e))}</p>`; } };
+    const pack = (data, summary) => { const link = location.href.split("#")[0] + "#relay/" + packOf(V4().cases, data, summary); return `<div class="note ok-note"><b>Signed.</b> ${esc(summary)}<div class="row"><button class="btn small" data-cp type="button" data-link="${esc(link)}">Copy the link for whoever submits it</button></div></div>`; };
+    div.querySelectorAll("[data-rc]").forEach(b => b.onclick = () => run(async () => {
+      if (b.dataset.rc === "accept") {
+        if (c.termsHash !== ZERO32 && !(await verify())) throw new Error("Paste the exact fee terms first, so you know what you are accepting.");
+        const vol = div.querySelector(".ap-vol").checked, sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.accept(c.id, r, c.termsHash, vol), credentialId});
+        return pack(enc("acceptAppointmentSigned", ["uint256", "bytes32", "bool", K.SIGAUTH], [c.id, c.termsHash, vol, sg]), "Accept the appointment for case #" + c.id);
+      }
+      if (b.dataset.rc === "decline") { const sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.decline(c.id, r, c.termsHash), credentialId}); return pack(enc("declineAppointmentSigned", ["uint256", K.SIGAUTH], [c.id, sg]), "Step down from case #" + c.id); }
+      const need = dis.map((d, i) => d ? i : -1).filter(i => i >= 0); if (need.some(i => vals[i] === undefined)) throw new Error("Answer every question they disagreed on.");
+      const why = div.querySelector(".rc-why").value.trim(); if (why.length < 20) throw new Error("Write your reasons in a sentence or two (at least 20 characters)."); if (!div.querySelector(".rc-coi").checked) throw new Error("Confirm you have no undeclared relationship with either side.");
+      const mask = need.reduce((m, i) => m + (vals[i] ? 1n << BigInt(i) : 0n), 0n), statement = "LGtie reviewer reasons for case #" + c.id + "\\nDecision: " + need.map(i => (i + 1) + "=" + (vals[i] ? "yes" : "no")).join(", ") + "\\nReasons: " + why + "\\nI declare no undeclared relationship with either side.", sh = await hashText(statement), note = "Reasons: " + why.replace(/\s+/g, " ").slice(0, 50);
+      const s1 = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.evidence(c.id, 255, sh, note), credentialId});
+      const p1 = pack(enc("attachReviewerEvidenceSigned", ["uint256", "uint8", "bytes32", "string", K.SIGAUTH], [c.id, 255, sh, note, s1]), "1 of 2: record your reasons for case #" + c.id);   // packed now: each pack remembers the nonce it was signed with
+      const s2 = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.review(c.id, r, c.termsHash, mask), credentialId});
+      return `<p class="small"><b>Two signed actions, to be submitted in this order.</b></p>${p1}${pack(enc("reviewSigned", ["uint256", "uint64", K.SIGAUTH], [c.id, mask, s2]), "2 of 2: your decision for case #" + c.id)}<p class="small mute">Keep your written reasons: <code>${esc(sh.slice(0, 14))}…</code> is their fingerprint.</p><textarea readonly rows="5" style="width:100%">${esc(statement)}</textarea>`;
+    }));
+  }
   function caseCard(c, accountId, credentialId) {
     const P = policyOf(c.ruleSetId); if (!P) return;
     const mySide = c.filer.passkey === BigInt(accountId), asFiler = mySide, nQ = P.questions.length, myIn = mySide ? c.filerIn : c.deciderIn, div = document.createElement("div"); div.className = "card";
@@ -5044,7 +5147,7 @@ MY POLICY:
       const note = packBox(V4().cases, enc("attachEvidenceSigned", ["uint256", "bool", "uint8", "bytes32", "string", K.SIGAUTH], [c.id, mySide, e.question, e.hash, e.note, s]), "Evidence for case #" + c.id + ": " + e.note, mySide ? c.decider.wallet : c.filer.wallet);
       ebox.querySelector("#evout").insertAdjacentHTML("beforebegin", note); const cp = ebox.querySelector("#cplink"); if (cp) cp.onclick = ev => copy(cp.dataset.link, ev.target);
     }); };
-    if (c.status < 2 && canProposeSigned()) readAgreement(c.agreementId).then(ag => { if (isZero(ag.reviewer)) reviewerBox(div, c, accountId, credentialId, asFiler); }).catch(() => {});
+    if (c.status < 2 && canProposeSigned()) readAgreement(c.agreementId).then(ag => { if (isZero(ag.reviewer)) { if (c.v8) appointmentBox(div, c, accountId, credentialId, asFiler); else reviewerBox(div, c, accountId, credentialId, asFiler); } }).catch(() => {});
     const box = div.querySelector(".act"), answers = Array(nQ).fill(null), btn = div.querySelector('[data-act="answer"]'), qs = div.querySelector(".qs");
     if (qs) { P.questions.forEach((q, i) => { const d = document.createElement("div"); d.className = "q"; if (AQ.all[i]) { answers[i] = false; d.innerHTML = `<div class="t">${i + 1}. ${esc(q.text)}</div><p class="small mute">Answered by the chain, not by you.</p>`; qs.appendChild(d); return; } d.innerHTML = `<div class="t">${i + 1}. ${esc(q.text)}</div>${q.hint ? `<div class="h">Evidence: ${esc(q.hint)}</div>` : ""}<div class="yn"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div>`;
         d.querySelectorAll("button").forEach(b => b.onclick = () => { answers[i] = b.dataset.v === "1"; d.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String((x.dataset.v === "1") === answers[i]))); btn.disabled = answers.some(x => x === null); }); qs.appendChild(d); }); }
@@ -5258,12 +5361,12 @@ MY POLICY:
     main.innerHTML = `<h1>Case #${id}: ${esc(P.name)}</h1><p><span class="badge${c.status === 2 ? " ok" : ""}">${esc(STATUS[c.status])}</span> <span class="small mute">${blind ? "Side A opened the case · Side B is the other side" : "Opened by " + who(c.filer) + " · Other side " + who(c.decider)} · <a href="${agHref(c.agreementId)}">Agreement #${c.agreementId}</a></span></p>
       <div class="card">${chainNote(AQ)}<table class="ctab"><thead><tr><th>Question</th><th>${blind ? "Side A" : "Opened the case"}</th><th>${blind ? "Side B" : "Other side"}</th><th></th></tr></thead><tbody>${P.questions.map((q, i) => `<tr><td>${i + 1}. ${esc(q.text)}</td><td data-l="${blind ? "Side A" : "Opener"}">${AQ.all[i] ? "—" : c.filerIn ? yn(fa[i]) : "…"}</td><td data-l="${blind ? "Side B" : "Other side"}">${AQ.all[i] ? "—" : c.deciderIn ? yn(da[i]) : "…"}</td><td>${AQ.all[i] ? chainBadge(AQ, i) : c.filerIn && c.deciderIn ? (dis[i] ? `<span class="badge warn">Disputed</span>` : `<span class="badge ok">Agreed</span>`) : ""}${c.status === 2 && dis[i] ? ` Reviewer: <b>${yn(fin[i])}</b>` : ""}</td></tr>`).join("")}</tbody></table></div>
       ${c.status === 2 ? `<div class="res static" role="status"><div class="big">${esc(P.results[c.result])}</div><div class="why">${esc(TB.run(P, fin).why || "")}</div>${reasons.length ? `<p class="small">Reviewer's reason: “${esc(reasons[reasons.length - 1].note)}”</p>` : ""}${RV.isReviewer(W().account(), cc) && RV.saved(CFG.chainId, V4().cases, id) ? `<div class="row">${RV.downloadLink(RV.saved(CFG.chainId, V4().cases, id), id)}<span class="small">Send this file to both sides. They can drop it on this page to check it matches the recorded fingerprint.</span></div>` : ""}</div>` : ""}
-      <p class="small">Reviewer: ${isZero(c.reviewer) ? "none agreed yet (the two sides agree on one if they disagree)" : `<code>${short(c.reviewer)}</code> <span data-rid="${c.reviewer}"></span>`}</p>
+      <p class="small">Reviewer: ${!hasReviewer(c) ? "none agreed yet (the two sides agree on one if they disagree)" : (c.reviewerPasskey || 0n) > 0n ? `passkey account #${c.reviewerPasskey}` : `<code>${short(c.reviewer)}</code> <span data-rid="${c.reviewer}"></span>`}${c.v8 && hasReviewer(c) ? (c.accepted ? " · accepted" : " · not accepted yet") + (c.termsHash !== ZERO32 ? ` · fee terms <code>${c.termsHash.slice(0, 12)}…</code>` : "") + (c.volunteer ? " · volunteer" : "") : ""}</p>
       ${c.status === 0 ? `<p class="small mute">Answers due by ${when(c.answerBy)}.</p>` : c.status === 1 ? `<p class="small mute">The reviewer has until ${when(c.reviewBy)}. Reviewer ${c.reviewerAcked ? "has taken part" : "has not yet confirmed taking part"}.</p>` : ""}
       ${blind ? `<div class="note"><b>You are the reviewer, so names are hidden to reduce bias.</b> Side A opened the case and Side B is the other side. Addresses are still public on the blockchain; this only keeps them off the page you decide from. <button class="btn small ghost" id="shownames" type="button">Show addresses</button></div>` : ""}
       ${reasons.length ? `<div class="card" id="rvreasons"><h3>Reviewer's reasons</h3>${reasons.map(r => `<p>“${esc(r.note)}”</p><p class="small mute">The full written statement is kept by the reviewer. Its fingerprint is <code>${r.hash.slice(0, 18)}…</code>; drop the file you were sent below to check it is identical and to see which evidence it lists.</p>`).join("")}</div>` : c.status === 2 ? `<div class="note" id="rvreasons">The reviewer recorded no written reasons for this decision.</div>` : ""}
       ${ev.length ? `<div class="card"><h3>Evidence</h3><p class="small mute">Only fingerprints are recorded. Nothing is uploaded: the files stay with the people who share them.</p><table class="ctab"><thead><tr><th>About</th><th>By</th><th>Note</th><th>Fingerprint</th></tr></thead><tbody>${ev.map(e => `<tr class="evrow" data-h="${e.hash}"><td>${esc(qlabelV4(e.question))}</td><td data-l="By">${evWho(e)}</td><td data-l="Note">${esc(e.note)}</td><td data-l="Fingerprint"><code>${e.hash.slice(0, 12)}…</code></td></tr>`).join("")}</tbody></table><div id="fchk"></div></div>` : ""}
-      ${live && !blind && !isZero(c.reviewer) && !RV.isReviewer(W().account(), cc) ? reviewerInviteCard(`You are the neutral reviewer for case #${id} (${P.name}) on LGtie. ${c.status === 1 ? "The two sides disagree on some answers and the case is waiting for you." : "The two sides are still answering. If they disagree, the case will wait for you."} Open ${siteBase()}#pk/case/${id}/decide, connect your wallet and decide only the questions they disagree on. You will write your reasons and confirm you have no conflict of interest. You pay a small network fee. Nothing is held in escrow.`, c.status === 1 ? "The case is waiting for the reviewer. They get no notification, so send them this." : "Send this so the reviewer is ready if the sides disagree.") : ""}
+      ${live && !blind && !isZero(c.reviewer) && !RV.isReviewer(W().account(), cc) && !c.v8 ? reviewerInviteCard(`You are the neutral reviewer for case #${id} (${P.name}) on LGtie. ${c.status === 1 ? "The two sides disagree on some answers and the case is waiting for you." : "The two sides are still answering. If they disagree, the case will wait for you."} Open ${siteBase()}#pk/case/${id}/decide, connect your wallet and decide only the questions they disagree on. You will write your reasons and confirm you have no conflict of interest. You pay a small network fee. Nothing is held in escrow.`, c.status === 1 ? "The case is waiting for the reviewer. They get no notification, so send them this." : "Send this so the reviewer is ready if the sides disagree.") : ""}
       <div class="card" id="wal"></div><div id="cmsg" class="small"></div>`;
     bindReviewerInvite();
     if ($("#shownames")) $("#shownames").onclick = () => { namesFor2 = Number(id); pkCase(id); };
@@ -5687,7 +5790,7 @@ MY POLICY:
     if (view === "mine") return window.TB_PASSKEYS.mine();
     if (view === "relay") return window.TB_PASSKEYS.relay(key || "");
     if (view === "inbox") return window.TB_PASSKEYS.inbox();
-    if (view === "pk") return key === "agree" ? window.TB_PASSKEYS.agree(rest[0] || "", rest[1] || "") : key === "agreement" ? window.TB_PASSKEYS.agreement(rest[0] || 1) : key === "cases" ? window.TB_PASSKEYS.all() : /^v[4567]case$/.test(key) ? window.TB_PASSKEYS.legacyCase(rest[0] || 1, key.slice(0, 2)) : /^v[27]agreement$/.test(key) ? window.TB_PASSKEYS.legacyAgreement(rest[0] || 1, key.slice(0, 2)) : key === "case" ? window.TB_PASSKEYS.case(rest[0] || 1, rest[1] === "decide") : window.TB_PASSKEYS.agree();
+    if (view === "pk") return key === "agree" ? window.TB_PASSKEYS.agree(rest[0] || "", rest[1] || "") : key === "agreement" ? window.TB_PASSKEYS.agreement(rest[0] || 1) : key === "cases" ? window.TB_PASSKEYS.all() : /^v[45678]case$/.test(key) ? window.TB_PASSKEYS.legacyCase(rest[0] || 1, key.slice(0, 2)) : /^v[27]agreement$/.test(key) ? window.TB_PASSKEYS.legacyAgreement(rest[0] || 1, key.slice(0, 2)) : key === "case" ? window.TB_PASSKEYS.case(rest[0] || 1, rest[1] === "decide") : window.TB_PASSKEYS.agree();
     if (view === "case") return key ? window.TB_CASES.view(key) : window.TB_CASES.list();
     if (view === "build") return window.TB_BUILD.build(key);
     if (view === "templates") return window.TB_TEMPLATES.page();

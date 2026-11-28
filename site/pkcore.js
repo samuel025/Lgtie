@@ -94,6 +94,15 @@
     // TiebreakCaseV7: a side proposes or approves the reviewer after a dispute starts
     proposeReviewer: (id, asFiler, reviewer) => keccak256(encode(["string", "uint256", "bool", "address"], ["PROPOSE_REVIEWER", id, asFiler, reviewer])),
     approveReviewer: (id, asFiler, reviewer) => keccak256(encode(["string", "uint256", "bool", "address"], ["APPROVE_REVIEWER", id, asFiler, reviewer])),
+    // TiebreakCaseV8: an appointment is a reviewer (a wallet or a passkey account) plus a fingerprint of the fee terms; each action names both
+    appt: {
+      propose: (id, asFiler, r, terms) => keccak256(encode(["string", "uint256", "bool", PARTY, "bytes32"], ["PROPOSE_REVIEWER", id, asFiler, [r.wallet, r.passkey], terms])),
+      approve: (id, asFiler, r, terms) => keccak256(encode(["string", "uint256", "bool", PARTY, "bytes32"], ["APPROVE_REVIEWER", id, asFiler, [r.wallet, r.passkey], terms])),
+      accept: (id, r, terms, volunteer) => keccak256(encode(["string", "uint256", PARTY, "bytes32", "bool"], ["ACCEPT_APPOINTMENT", id, [r.wallet, r.passkey], terms, volunteer])),
+      decline: (id, r, terms) => keccak256(encode(["string", "uint256", PARTY, "bytes32"], ["DECLINE_APPOINTMENT", id, [r.wallet, r.passkey], terms])),
+      review: (id, r, terms, answers) => keccak256(encode(["string", "uint256", PARTY, "bytes32", "uint64"], ["REVIEW", id, [r.wallet, r.passkey], terms, answers])),
+      evidence: (id, question, hash, note) => keccak256(encode(["string", "uint256", "uint8", "bytes32", "bytes32"], ["REVIEWER_EVIDENCE", id, question, hash, hex(keccak256(utf8(note)))]))
+    },
     cancelAgreement: id => keccak256(encode(["string", "uint256"], ["CANCEL_AGREEMENT", id])),
     accept: (id, termsDigest) => keccak256(encode(["string", "uint256", "bytes32"], ["ACCEPT_AGREEMENT", id, hex(termsDigest)])),
     addKey: key => keccak256(encode(["string", "uint256", "uint256", "bytes32"], ["ADD_KEY", key.x, key.y, key.rpIdHash])),

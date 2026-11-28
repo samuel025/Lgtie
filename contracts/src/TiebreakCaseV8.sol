@@ -13,7 +13,7 @@ import {FactSpecRegistry} from "./FactSpecRegistry.sol";
 /// @notice Both sides answer the same yes/no questions of a published rule set. Where they agree the answer stands; only the disputed
 ///         questions go to a reviewer; the rule set's circuit computes the result. Every stage has a deadline and an unfinished case
 ///         ends as Expired ("no decision"), never deciding by default. Holds no funds. Unaudited.
-/// @dev V8 (a PROTOTYPE of docs/WAVE2-DESIGN.md, not for deployment) makes the reviewer a Party (a wallet OR a passkey account) and replaces the loose reviewer
+/// @dev V8 (docs/WAVE2-DESIGN.md) makes the reviewer a Party (a wallet OR a passkey account) and replaces the loose reviewer
 ///      flags with one appointment: reviewer plus a fingerprint of the fee terms, approved by both sides and accepted by the reviewer before anyone can decide.
 ///      V7 is V6 plus a reviewer who can be agreed LATER. An agreement (an agreement card recorded by AgreementRegistryV4) may leave the reviewer
 ///      empty. A case under it then starts with no reviewer, and the two sides agree on one after the dispute begins: either side proposes (their own

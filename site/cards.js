@@ -10,7 +10,8 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const ZERO = "0x" + "0".repeat(40), DAY = 86400, STORE = "lgtie.cards";
   const P = () => window.TB_PASSKEYS, D = () => window.TB_DEAL, W = () => window.TB_WALLET;
-  const on = () => !!(CFG.v8 && CFG.v8.agreements && CFG.v8.agreements !== ZERO && P() && P().canCards && P().canCards());
+  const V8 = () => CFG.v9 && CFG.v9.agreements ? CFG.v9 : CFG.v8;   // the card registry (AgreementRegistryV4) is the same in v8 and v9
+  const on = () => !!(V8() && V8().agreements && V8().agreements !== ZERO && P() && P().canCards && P().canCards());
   const hx = n => "0x" + BigInt(n).toString(16).padStart(64, "0");
   const b64 = o => K.b64u(K.utf8(JSON.stringify(o))), unb64 = s => JSON.parse(new TextDecoder().decode(K.unb64u(s)));
   const short = a => String(a).slice(0, 6) + "…" + String(a).slice(-4);
@@ -25,7 +26,7 @@
   const keyOf = claim => { const c = P().parseClaim(claim); return {x: c.x, y: c.y, rpIdHash: String(c.rpIdHash).toLowerCase(), handleHash: String(c.handleHash).toLowerCase()}; };
   const termsTuple = t => ({ruleSetId: Number(t.r), termsHash: t.h, reviewer: t.v, answerWindow: Number(t.a), reviewWindow: Number(t.w), expiry: Number(t.e), salt: t.s});
   const dealOf = C => { const r = D().parseDeal(C.d); return r.deal || null; };
-  const digestOf = C => { const d = dealOf(C); return K.hex(K.cardDigest({chainId: CFG.chainId, registry: CFG.v8.agreements, keyA: keyOf(d.k), keyB: keyOf(C.k), t: termsTuple(C.t)})); };
+  const digestOf = C => { const d = dealOf(C); return K.hex(K.cardDigest({chainId: CFG.chainId, registry: V8().agreements, keyA: keyOf(d.k), keyB: keyOf(C.k), t: termsTuple(C.t)})); };
   async function termsFor(d) {
     const rule = D().ruleOf(d); if (!rule) throw new Error("These rules are not published on X Layer yet, so a signed card cannot use them.");
     const salt = K.hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -72,7 +73,7 @@
   }
 
   // ---------- reading the chain ----------
-  async function recorded(C) { try { const r = await rpc("eth_call", [{to: CFG.v8.agreements, data: enc("anchoredAs", ["bytes32"], [digestOf(C)])}, "latest"]); return Number(BigInt(r)); } catch { return null; } }
+  async function recorded(C) { try { const r = await rpc("eth_call", [{to: V8().agreements, data: enc("anchoredAs", ["bytes32"], [digestOf(C)])}, "latest"]); return Number(BigInt(r)); } catch { return null; } }
 
   // ---------- the card page ----------
   async function page(blob) {
@@ -117,8 +118,8 @@
       const m = $("#cd-msg"); $("#cd-rec").disabled = true; m.className = "small mute"; m.textContent = "Checking it would succeed…";
       try {
         const from = await W().connect(), data = anchorData(C);
-        try { await rpc("eth_call", [{from, to: CFG.v8.agreements, data}, "latest"]); } catch (e) { throw new Error(friendly(e)); }
-        m.textContent = "Confirm in your wallet…"; const rc = await W().send(CFG.v8.agreements, data);
+        try { await rpc("eth_call", [{from, to: V8().agreements, data}, "latest"]); } catch (e) { throw new Error(friendly(e)); }
+        m.textContent = "Confirm in your wallet…"; const rc = await W().send(V8().agreements, data);
         await page(blob); main.insertAdjacentHTML("afterbegin", `<div class="note ok-note">✓ Recorded. <a href="${CFG.explorer}/tx/${rc.transactionHash}" target="_blank" rel="noopener">${rc.transactionHash.slice(0, 12)}…</a></div>`);
       } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); $("#cd-rec").disabled = false; }
     };

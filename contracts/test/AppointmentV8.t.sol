@@ -134,4 +134,49 @@ contract AppointmentV8Test is V9Base {
         id = _disputed(); Party memory r = _pk(rv); _propose(id, true, r, TERMS); _approve(id, false, r, TERMS);   // approved, never accepted
         vm.warp(block.timestamp + 2 * DAY + 1); c8.expire(id); assertEq(uint8(c8.get(id).status), 3);
     }
+
+    // ----- ported from the V7 deferral suite -----
+    function test_a_signed_proposal_cannot_be_replayed() public {
+        id = _disputed(); Party memory r = _pk(rv);
+        PasskeyRegistry.SigAuth memory s = _sig(MAYA1, RP, 0, acctA, address(c8), keccak256(abi.encode("PROPOSE_REVIEWER", id, true, r, TERMS)));
+        vm.prank(relayer); c8.proposeReviewerSigned(id, true, r, TERMS, s);
+        vm.prank(relayer); vm.expectRevert(); c8.proposeReviewerSigned(id, true, r, TERMS, s);
+    }
+    function test_a_proposal_for_the_wrong_side_or_by_the_wrong_key_is_refused() public {
+        id = _disputed(); Party memory r = _pk(rv);
+        PasskeyRegistry.SigAuth memory wrongKey = _sig(MAYA2, RP, 0, acctA, address(c8), keccak256(abi.encode("PROPOSE_REVIEWER", id, true, r, TERMS)));   // B's key on A's account
+        vm.prank(relayer); vm.expectRevert(); c8.proposeReviewerSigned(id, true, r, TERMS, wrongKey);
+        PasskeyRegistry.SigAuth memory wrongSide = _sig(MAYA1, RP, 0, acctA, address(c8), keccak256(abi.encode("PROPOSE_REVIEWER", id, false, r, TERMS)));   // signed for the decider's side
+        vm.prank(relayer); vm.expectRevert(); c8.proposeReviewerSigned(id, true, r, TERMS, wrongSide);
+    }
+    function test_an_approval_signed_for_one_appointment_cannot_be_spent_after_the_appointment_changes() public {
+        id = _disputed(); Party memory r = _pk(rv); _propose(id, true, r, TERMS);
+        PasskeyRegistry.SigAuth memory s = _sig(MAYA2, RP, 0, acctB, address(c8), keccak256(abi.encode("APPROVE_REVIEWER", id, false, r, TERMS)));   // B approves, not yet submitted
+        _propose(id, true, r, TERMS2);   // A changes the terms first
+        vm.prank(relayer); vm.expectRevert(); c8.approveReviewerSigned(id, false, r, TERMS, s);
+        assertFalse(c8.get(id).deciderOkReviewer);
+    }
+    function test_approving_before_anyone_proposes_is_refused() public {
+        id = _disputed();
+        PasskeyRegistry.SigAuth memory s = _sig(MAYA2, RP, 0, acctB, address(c8), keccak256(abi.encode("APPROVE_REVIEWER", id, false, _pk(rv), TERMS)));
+        vm.prank(relayer); vm.expectRevert("no reviewer has been proposed"); c8.approveReviewerSigned(id, false, _pk(rv), TERMS, s);
+    }
+    function test_a_reviewer_named_in_the_agreement_stays_fixed_for_the_signed_form_too() public {
+        aid = _card(reviewer); id = _open(aid);
+        PasskeyRegistry.SigAuth memory s = _sig(MAYA1, RP, 0, acctA, address(c8), keccak256(abi.encode("PROPOSE_REVIEWER", id, true, _pk(rv), TERMS)));
+        vm.prank(relayer); vm.expectRevert("the agreement fixed the reviewer"); c8.proposeReviewerSigned(id, true, _pk(rv), TERMS, s);
+    }
+    function test_nothing_can_be_proposed_after_the_case_is_decided() public {
+        id = _disputed(); Party memory r = _pk(rv); _propose(id, true, r, TERMS); _approve(id, false, r, TERMS); _accept(id, TERMS, false); _decide(id, ALL_YES);
+        PasskeyRegistry.SigAuth memory s = _sig(MAYA1, RP, 0, acctA, address(c8), keccak256(abi.encode("PROPOSE_REVIEWER", id, true, Party(makeAddr("late"), 0), TERMS2)));
+        vm.prank(relayer); vm.expectRevert("case is closed"); c8.proposeReviewerSigned(id, true, Party(makeAddr("late"), 0), TERMS2, s);
+    }
+    function test_the_decision_binds_the_appointment_so_it_cannot_be_attributed_to_other_terms() public {
+        id = _disputed(); Party memory r = _pk(rv); _propose(id, true, r, TERMS); _approve(id, false, r, TERMS); _accept(id, TERMS, false);
+        PasskeyRegistry.SigAuth memory s = _sig(EVE, RP, 0, rv, address(c8), keccak256(abi.encode("REVIEW", id, r, TERMS2, ALL_YES)));   // signed for different terms
+        vm.prank(relayer); vm.expectRevert(); c8.reviewSigned(id, ALL_YES, s);
+        PasskeyRegistry.SigAuth memory s2 = _sig(EVE, RP, 0, rv, address(c8), keccak256(abi.encode("REVIEW", id, r, TERMS, ALL_YES & ~Q5)));   // signed for other answers
+        vm.prank(relayer); vm.expectRevert(); c8.reviewSigned(id, ALL_YES, s2);
+        _decide(id, ALL_YES); assertEq(uint8(c8.get(id).status), 2);
+    }
 }

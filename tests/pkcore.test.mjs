@@ -92,4 +92,17 @@ ok("the reviewer proposal and approval payloads match what TiebreakCaseV7 hashes
   for (const [fn, label] of [["proposeReviewer", "PROPOSE_REVIEWER"], ["approveReviewer", "APPROVE_REVIEWER"]]) for (const asFiler of [true, false])
     assert.equal(K.hex(K.payload[fn](9, asFiler, R)), cast("keccak", cast("abi-encode", "f(string,uint256,bool,address)", label, "9", String(asFiler), R)));
 });
+ok("the V8 appointment payloads match what TiebreakCaseV8 hashes", () => {
+  const W = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC", Z = "0x0000000000000000000000000000000000000000", TH = "0x" + "cd".repeat(32), H = "0x" + "ef".repeat(32);
+  const k = (...a) => cast("keccak", cast("abi-encode", ...a));
+  for (const r of [{wallet: W, passkey: 0}, {wallet: Z, passkey: 12}]) {
+    const tup = "(" + r.wallet + "," + r.passkey + ")";
+    assert.equal(K.hex(K.payload.appt.propose(9, true, r, TH)), k("f(string,uint256,bool,(address,uint256),bytes32)", "PROPOSE_REVIEWER", "9", "true", tup, TH));
+    assert.equal(K.hex(K.payload.appt.approve(9, false, r, TH)), k("f(string,uint256,bool,(address,uint256),bytes32)", "APPROVE_REVIEWER", "9", "false", tup, TH));
+    assert.equal(K.hex(K.payload.appt.accept(9, r, TH, true)), k("f(string,uint256,(address,uint256),bytes32,bool)", "ACCEPT_APPOINTMENT", "9", tup, TH, "true"));
+    assert.equal(K.hex(K.payload.appt.decline(9, r, TH)), k("f(string,uint256,(address,uint256),bytes32)", "DECLINE_APPOINTMENT", "9", tup, TH));
+    assert.equal(K.hex(K.payload.appt.review(9, r, TH, 4)), k("f(string,uint256,(address,uint256),bytes32,uint64)", "REVIEW", "9", tup, TH, "4"));
+  }
+  assert.equal(K.hex(K.payload.appt.evidence(9, 255, H, "my reasons")), k("f(string,uint256,uint8,bytes32,bytes32)", "REVIEWER_EVIDENCE", "9", "255", H, cast("keccak", "0x" + Buffer.from("my reasons").toString("hex"))));
+});
 console.log(process.exitCode ? "FAILED" : `all ${n} passed`);

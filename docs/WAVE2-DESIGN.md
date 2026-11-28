@@ -1,6 +1,6 @@
 # Wave 2 contract design: passkey reviewers, appointments with fee terms, and billing that stops resetting subscribers
 
-Status: a design for review. **A size prototype of `TiebreakCaseV8` exists** (`contracts/src/TiebreakCaseV8.sol`, marked not for deployment, with 11 tests). **The billing contract is built too** (`contracts/src/LGtieBillingV2.sol`, 6,458 bytes, 40 tests, see 4.4). The site, the deploy script and the full regression suite are not built. See 3.7 for the measured size. It follows [REVIEWER-DIRECTORY.md](REVIEWER-DIRECTORY.md) (Wave 2) and is written against the contracts that are live today
+Status: **built and tested; not deployed.** `TiebreakCaseV8` (23,073 bytes) and `LGtieBillingV2` (6,458 bytes) exist with their tests: 18 appointment tests, the earlier V2 to V7 case suites and the automatic-question suite re-run against V8 (so a reviewer named by wallet behaves exactly as before), and 40 billing tests. `scripts/deploy-v9.sh` (preflight read-only against mainnet; three transactions) and the site are built, and the whole path runs in a browser on contracts the script deploys (`tests/browser/v9.mjs`). **Not built yet:** passkey reviewers in the directory and profile (see 6.1), the optional escrow ([ESCROW-DESIGN.md](ESCROW-DESIGN.md)), and Chinese translations of the new screens. It follows [REVIEWER-DIRECTORY.md](REVIEWER-DIRECTORY.md) (Wave 2) and is written against the contracts that are live today
 (`TiebreakCaseV7`, `AgreementRegistryV4`, `PasskeyRegistry`, `LGtieBilling`). Anything that cannot be known until a prototype is compiled is marked **to measure**.
 
 ## 1. Goals and non-goals
@@ -139,6 +139,10 @@ Subscribers re-subscribe **once more**, on this contract. It is the last time: l
 - **Appointment screen:** a terms builder (who pays: split / business / volunteer, the amount, how) produces the text and its fingerprint; both sides approve; the reviewer's screen shows exactly those terms and a single **Accept (I have been paid, or I volunteer)**. The case page shows the appointment state and the terms fingerprint, with a field to paste the text and check it.
 - **The decision form** for a passkey reviewer: the same questions-only view, reasons and conflict declaration, signed with the passkey.
 - Pricing: a note that subscriptions on earlier billing contracts do not carry over (existing wording).
+
+### 6.1 What the site does and does not do yet
+**Done:** on a case whose agreement left the reviewer open, each side can **propose a reviewer** (a wallet address or a passkey account number) with **fee terms** (who pays: split, the business, or volunteer; an amount; how it is paid), sign it with their passkey, and get the terms text to send; the other side must **paste the exact terms** and sees them checked against the recorded fingerprint before approving; a **passkey reviewer** sees the case on My cases, must check the terms before accepting, can step down, and **decides by signature** (two signed actions, in order: written reasons, then the decision); the public case page shows the reviewer, whether they accepted, and the terms fingerprint.
+**Not done:** a passkey reviewer cannot yet publish a **profile or be listed in the directory** (profiles are signed by a wallet, and a passkey-signed profile that is checked against the account's current keys still has to be built), and the reviewer's **inbox** is the link the appointing side sends, as designed. Until profiles exist, a passkey reviewer is appointed by account number and shows as "passkey account #n".
 
 ## 7. Tests (written before the contracts are called done)
 **Contracts**

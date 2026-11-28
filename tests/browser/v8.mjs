@@ -13,7 +13,7 @@ const read = (to, sig, ...args) => sh(`cast call ${to} "${sig}" ${args.map(a => 
 const OWNER = "0x0aE117C07A277D74D9326eb4e33013439dC68fD5", RELAYER = "0x7e57000000000000000000000000000000000e21", REVIEWER = "0x7e57000000000000000000000000000000000f21";
 for (const a of [OWNER, RELAYER, REVIEWER]) { await rpc("anvil_setBalance", [a, "0x56bc75e2d63100000"]); await rpc("anvil_impersonateAccount", [a]); }
 // ---- the real deploy script on the fork, with the per-case fee at zero so no dollar token is needed
-const CFGT = "/tmp/lgtie-v8-config.js"; fs.writeFileSync(CFGT, fs.readFileSync(SITE + "/site/config.js", "utf8").replace(/\n\s*v8: \{[^}]*\},[^\n]*/g, ""));
+const CFGT = "/tmp/lgtie-v8-config.js"; fs.writeFileSync(CFGT, fs.readFileSync(SITE + "/site/config.js", "utf8").replace(/\n\s*v[89]: \{[^}]*\},[^\n]*/g, ""));
 const dep = sh(`CASE_FEE=0 DEPLOYER=${OWNER} RPC_URL=${ANVIL} CONFIG=${CFGT} SIGNER_ARGS="--unlocked --from ${OWNER}" scripts/deploy-v8.sh deploy 2>&1 | tail -4`);
 const AG4 = /AgreementRegistryV4:\s+(0x[0-9a-fA-F]{40})/.exec(dep)[1], CASES = /TiebreakCaseV7:\s+(0x[0-9a-fA-F]{40})/.exec(dep)[1], cfg = fs.readFileSync(CFGT, "utf8").replace("https://rpc.xlayer.tech", ANVIL);
 const words = async (to, sig, ...args) => { const r = (await rpc("eth_call", [{to, data: sh(`cast calldata "${sig}" ${args.join(" ")}`)}, "latest"])).result.slice(2); return k => BigInt("0x" + r.slice(k * 64, k * 64 + 64)); };
