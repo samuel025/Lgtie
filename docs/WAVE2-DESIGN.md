@@ -1,6 +1,6 @@
 # Wave 2 contract design: passkey reviewers, appointments with fee terms, and billing that stops resetting subscribers
 
-Status: a design for review. **A size prototype of `TiebreakCaseV8` exists** (`contracts/src/TiebreakCaseV8.sol`, marked not for deployment, with 11 tests). The billing contract, the site and the full regression suite are not built. See 3.7 for the measured size. It follows [REVIEWER-DIRECTORY.md](REVIEWER-DIRECTORY.md) (Wave 2) and is written against the contracts that are live today
+Status: a design for review. **A size prototype of `TiebreakCaseV8` exists** (`contracts/src/TiebreakCaseV8.sol`, marked not for deployment, with 11 tests). **The billing contract is built too** (`contracts/src/LGtieBillingV2.sol`, 6,458 bytes, 40 tests, see 4.4). The site, the deploy script and the full regression suite are not built. See 3.7 for the measured size. It follows [REVIEWER-DIRECTORY.md](REVIEWER-DIRECTORY.md) (Wave 2) and is written against the contracts that are live today
 (`TiebreakCaseV7`, `AgreementRegistryV4`, `PasskeyRegistry`, `LGtieBilling`). Anything that cannot be known until a prototype is compiled is marked **to measure**.
 
 ## 1. Goals and non-goals
@@ -122,6 +122,10 @@ charge(business, payer)               // require(caseState[msg.sender] == Active
 
 ### 4.2 What the delay does and does not do
 It gives the public seven days to see a proposed contract (events, the address, its code) before it can charge anyone. It does **not** remove the risk of a compromised owner: a malicious proposal that nobody notices could drain the allowance of anyone who approved the billing contract. The limits that still apply: each charge is capped (10 USDT), and the site approves only the exact fee or plan price each time, so what is exposed is one outstanding approval per person. The proposal, activation and emergency-revocation steps are documented in `docs/SECURITY.md`, and the owner is a wallet that should become a multisig before significant volume.
+
+### 4.4 Built and tested
+`LGtieBillingV2` implements 4.1 exactly. Its 27 payment tests are the **existing billing tests, regenerated unchanged** (nothing held, caps, subscriptions, ownership), and 13 new tests cover: bootstrap only by the owner, only once, only for a contract; proposing (owner only, contract only, new address only, the event); a proposed contract cannot charge, including one second before the delay ends; activation at exactly seven days by anyone; an activated contract charges the opener while the first still works; **one subscription covers cases opened through two different case contracts, with no re-subscribing**; revoking is owner-only, immediate and final; revoking leaves subscriptions, prices, the treasury and the other contract untouched; the first contract can be revoked in an emergency without reopening the no-delay door; unknown accounts and contracts cannot charge; and the new owner has the powers after the two-step handover.
+Note for deployment: the case contracts are typed against the original `LGtieBilling` in their constructor, so the new billing contract's address is passed through the same type (the `charge(address,address)` call is identical).
 
 ### 4.3 Migration
 Subscribers re-subscribe **once more**, on this contract. It is the last time: later case contracts are added through `proposeCases`.
