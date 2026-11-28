@@ -72,7 +72,7 @@ flowchart TD
 
 - **A static site.** No server and no database: the web app, the rule compiler and the checks run in the browser (`site/`). The built site is one page in `dist/`.
 - **Rules are data, not code.** A rule set compiles to a small circuit of NAND gates and is stored on the existing **TapeOut processor**, so it cannot hold hidden state or an admin key.
-- **Contracts** (`contracts/`, Foundry): `RuleSetRegistry`, `AgreementRegistry` (and V2), `TiebreakCase` V3 to V7, `PasskeyRegistry`, `LGtieBilling`, `FactSpecRegistry`. `AgreementRegistryV3` lets a passkey account propose an agreement, not only accept one. `AgreementRegistryV4` adds agreement cards (a deal both passkeys sign off-chain, recorded only if needed) and `TiebreakCaseV7` lets the reviewer be agreed after a dispute starts. `TiebreakCaseV8` (a reviewer who uses only a passkey, appointed with fee terms) and `LGtieBillingV2` (new case contracts added through a seven-day public delay, so subscribers are never reset again) are built and tested but not deployed yet. V4 accepts only the official processor and lets a party be a passkey account, using X Layer's built-in P-256 check.
+- **Contracts** (`contracts/`, Foundry): `RuleSetRegistry`, `AgreementRegistry` (and V2), `TiebreakCase` V3 to V8, `PasskeyRegistry`, `LGtieBilling` and `LGtieBillingV2`, `FactSpecRegistry`. `AgreementRegistryV3` lets a passkey account propose an agreement, not only accept one. `AgreementRegistryV4` adds agreement cards (a deal both passkeys sign off-chain, recorded only if needed) and `TiebreakCaseV7` lets the reviewer be agreed after a dispute starts. `TiebreakCaseV8` (a reviewer who uses only a passkey, appointed with fee terms that both sides and the reviewer approve) and `LGtieBillingV2` (new case contracts added through a seven-day public delay, so subscribers are never reset again) are live. A passkey reviewer can sign a profile and list in the directory, with no wallet. V4 accepts only the official processor and lets a party be a passkey account, using X Layer's built-in P-256 check.
 - **No wallet for customers.** A passkey signs each action; any wallet (usually the business's) submits it and pays the small fee. Signed actions travel through public Nostr relays to the business's inbox.
 - **Optional bridge** (`bridge/`): a script a business runs itself to forward those messages to Slack, Discord or any webhook.
 
@@ -138,7 +138,7 @@ The box is a sealed frame from LGtie's site. Your page cannot read what is insid
 
 ## Business model and revenue
 
-LGtie holds no money and takes no cut of any dispute. It earns from using the system, through two payments built into the contracts (`LGtieBilling` and `TiebreakCaseV7`) and paid in USDT on X Layer:
+LGtie holds no money and takes no cut of any dispute. It earns from using the system, through two payments built into the contracts (`LGtieBillingV2` and `TiebreakCaseV8`) and paid in USDT on X Layer:
 
 | Plan | Price | What it covers |
 | --- | --- | --- |
@@ -165,8 +165,8 @@ LGtie holds no money and takes no cut of any dispute. It earns from using the sy
 | `PasskeyRegistry` | `0xC3c0E2Fa6D8452A14063c01DC50159487E78522E` |
 | `FactSpecRegistry` | `0x735021f45B93ecb23B006B57795b455703f27542` (a rule set's publisher writes once which questions the chain answers) |
 | `AgreementRegistryV4` | `0x2Fc18c3E2adAFEF0659Ac8A693b245d50c0E4A7F` (agreements; a passkey can propose; agreement cards are recorded here) |
-| `TiebreakCaseV7` | `0xeB56EC9462B07Bdc5461117Ac141Fba41B155f7A` (cases; a reviewer can be agreed after a dispute starts) |
-| `LGtieBilling` | `0xA8C3A268b6427754e6209A4E235c1F173eb2F07d` (pays USD₮0 `0x779D…3736` straight to the treasury `0x0aE1…8fD5`; holds nothing; linked to `TiebreakCaseV7`) |
+| `TiebreakCaseV8` | `0xf13093e47C9b4E58d09540DcF29E7d71194fD881` (cases; a reviewer can be a passkey account, agreed up front or appointed after a dispute starts, with fee terms both sides approve) |
+| `LGtieBillingV2` | `0x2DA82F79CAF744E2B7b264BD921Fa2F07bf0aEe5` (pays USD₮0 `0x779D…3736` straight to the treasury `0x0aE1…8fD5`; holds nothing; charges only from case contracts activated through a seven-day public delay; linked to `TiebreakCaseV8`) |
 
 **Earlier versions** (superseded; their agreements and cases stay readable on the site)
 
@@ -179,6 +179,7 @@ LGtie holds no money and takes no cut of any dispute. It earns from using the sy
 | `LGtieBilling` + `TiebreakCaseV5` | `0x03a36B3183b2Be2dCe7F821db674DeD9B6C003De` · `0x1c261952b583fc6DA59e1525Ff52c15b39eD146a` | V4 plus billing |
 | `LGtieBilling` + `TiebreakCaseV6` | `0xC9dC6cfC3bCf55E3092072f376BD56374330d9Bf` · `0xe3286A52E70fd5399FC50A212BBc07e3BeF80d36` | V5 plus automatic questions |
 | `AgreementRegistryV3` + `LGtieBilling` + `TiebreakCaseV6` | `0xd8506F400064086ddfD98195bDd4DDb287bCE790` · `0x63a4972f4e34ac588698Dc0f3101578a318D836F` · `0x61Cb55451028AEf609461e6b258DeCbA87D42eCf` | a passkey can propose |
+| `LGtieBilling` + `TiebreakCaseV7` | `0xA8C3A268b6427754e6209A4E235c1F173eb2F07d` · `0xeB56EC9462B07Bdc5461117Ac141Fba41B155f7A` | V6 plus a reviewer who can be agreed after a dispute starts; replaced by V8 and billing V2 (subscribers re-subscribe once to the new billing contract) |
 
 The contract names keep the project's earlier name, Tiebreak. There is one real run on mainnet (agreement #1 and case #1), played by the project's builder; there is no real passkey case yet. `node tests/mainnet-verify.mjs` checks circuit #13 against the rules for all 128 situations, read-only.
 
