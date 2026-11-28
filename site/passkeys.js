@@ -170,6 +170,19 @@
   const bindClaim = c => { const b = $("#cpclaim"); if (b) b.onclick = e => copy(c.claim, e.target); };
 
   // ---------- #mine: find my agreements and cases, and sign ----------
+  /// The passkey account this phone's passkey controls: the device offers its passkeys, the account is found by the handle, and the chain confirms the passkey really
+  /// controls it. {accountId: 0} if no account is registered for this passkey yet.
+  async function findAccount() {
+    const ch = rand(32), a = await navigator.credentials.get({publicKey: {challenge: ch, rpId: location.hostname, userVerification: "required", allowCredentials: []}});
+    const handle = new Uint8Array(a.response.userHandle || []); if (!handle.length) throw new Error("This passkey carries no account handle.");
+    const accountId = Number(await readAccountByHandle(K.keccak(handle))); if (!accountId) return {accountId: 0};
+    const assertion = K.assertionTuple(new Uint8Array(a.response.authenticatorData), new TextDecoder().decode(a.response.clientDataJSON), new Uint8Array(a.response.signature));
+    const r = words(await call(V4().passkeys, enc("isControlledBy", ["uint256", "bytes32", K.ASSERTION], [accountId, K.hex(ch), assertion])));
+    if (r[0] !== 1n) throw new Error("Do not use this account: it was registered under your handle, but your passkey does not control it.");
+    return {accountId, credentialId: K.b64u(new Uint8Array(a.rawId))};
+  }
+  /// Every key the account holds on-chain right now: [{x, y, rpIdHash}]. A passkey reviewer's profile is checked against these.
+  async function accountKeys(id) { const n = await readKeyCount(id), out = []; for (let i = 0; i < n; i++) out.push(await readKey(id, i)); return out; }
   async function mineView() {
     if (!deployed()) { notDeployed("My cases"); return; }
     main.innerHTML = `<h1>My cases</h1><p class="lede">Use your passkey to find the agreements and cases that name you, and to answer or accept. Nothing is sent from here: you sign, and the business (or anyone with a wallet) submits.</p>
@@ -325,7 +338,7 @@
       return packBox(V4().cases, enc("proposeReviewerSigned", ["uint256", "bool", K.PARTY, "bytes32", K.SIGAUTH], [c.id, asFiler, partyTuple(rv), th, sg]), "Propose " + whoIs(rv) + " as the reviewer for case #" + c.id, ZERO)
         + `<div class="card"><p class="small"><b>Send this text to the other side and to the reviewer.</b> They need it to approve and to accept: its fingerprint is what is recorded.</p><textarea readonly rows="6" style="width:100%">${esc(t)}</textarea><div class="row"><button class="btn small ghost" id="apcopy" type="button" data-text="${esc(t)}">Copy the terms</button></div></div>`;
     }));
-    if (has && !isZero(c.reviewer) && window.TB_DIRECTORY) window.TB_DIRECTORY.appointmentInfo(c.reviewer, [window.TB_DIRECTORY.partyKey(c.filer), window.TB_DIRECTORY.partyKey(c.decider)].filter(Boolean)).then(h => { const el = box.querySelector(".rv-info"); if (el && el.isConnected) el.innerHTML = h; }).catch(() => {});
+    if (has && window.TB_DIRECTORY) window.TB_DIRECTORY.appointmentInfo(!isZero(c.reviewer) ? c.reviewer : "pk:" + c.reviewerPasskey, [window.TB_DIRECTORY.partyKey(c.filer), window.TB_DIRECTORY.partyKey(c.decider)].filter(Boolean)).then(h => { const el = box.querySelector(".rv-info"); if (el && el.isConnected) el.innerHTML = h; }).catch(() => {});
   }
 
   /// A passkey reviewer's own card on My cases: see the appointment and its terms, accept or step down, and decide by signature.
@@ -512,7 +525,7 @@
       <div class="card formcard">
         <label class="field"><span>Customer's claim code</span><input id="cc" type="text" placeholder="lgtie1.…" autocomplete="off"><em class="small mute">The customer creates it at <b>#join</b> and sends it to you. It contains nothing secret.</em></label>
         <label class="field"><span>Neutral reviewer's address</span><input id="rv" type="text" placeholder="0x… (not you)" autocomplete="off"><em class="small mute">The person both sides accept to decide only the questions they disagree on.</em></label>
-        ${window.TB_DIRECTORY ? `<div class="row">${window.TB_DIRECTORY.pickButton("#rv")}</div>` : ""}
+        ${window.TB_DIRECTORY ? `<div class="row">${window.TB_DIRECTORY.pickButton("#rv", true)}</div>` : ""}
         <div class="fgrid">
           <label class="field"><span>Rules</span><select id="rs"><option value="1">Warranty claims (published)</option></select></label>
           <label class="field"><span>Time to answer</span><select id="aw"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option></select></label>
@@ -650,5 +663,5 @@
     };
   }
 
-  window.TB_PASSKEYS = {usage: async () => deployed() ? {agreements: [...(await scan(V4().agreements, readAgreement)), ...(await legacyAgreements())], cases: [...(await scan(V4().cases, readCase)), ...(await legacyCases())]} : null, inbox, all: pkAll, join, mine: mineView, relay, agree: pkAgree,  agreement: pkAgreement, case: pkCase, legacyCase: (id, tag) => { const e = eraOf(tag) || {addr: (CFG.v4 || {}).cases, ag: V2AG()}; LEGACY = {cases: e.addr, agreements: e.ag, agTag: regTag(e.ag)}; return pkCase(id); }, legacyAgreement: (id, tag) => { const ag = tag === "v7" ? (CFG.v7 || {}).agreements : V2AG(), e = OLDER().find(o => same(o.ag, ag)) || {addr: (CFG.v4 || {}).cases}; LEGACY = {cases: e.addr, agreements: ag, agTag: tag === "v7" ? "v7" : "v2"}; return pkAgreement(id); }, canCards, myPasskey: mine, parseClaim, createPasskey, signAction};
+  window.TB_PASSKEYS = {usage: async () => deployed() ? {agreements: [...(await scan(V4().agreements, readAgreement)), ...(await legacyAgreements())], cases: [...(await scan(V4().cases, readCase)), ...(await legacyCases())]} : null, inbox, all: pkAll, join, mine: mineView, relay, agree: pkAgree,  agreement: pkAgreement, case: pkCase, legacyCase: (id, tag) => { const e = eraOf(tag) || {addr: (CFG.v4 || {}).cases, ag: V2AG()}; LEGACY = {cases: e.addr, agreements: e.ag, agTag: regTag(e.ag)}; return pkCase(id); }, legacyAgreement: (id, tag) => { const ag = tag === "v7" ? (CFG.v7 || {}).agreements : V2AG(), e = OLDER().find(o => same(o.ag, ag)) || {addr: (CFG.v4 || {}).cases}; LEGACY = {cases: e.addr, agreements: ag, agTag: tag === "v7" ? "v7" : "v2"}; return pkAgreement(id); }, canCards, canAppointments, findAccount, accountKeys, myPasskey: mine, parseClaim, createPasskey, signAction};
 })();

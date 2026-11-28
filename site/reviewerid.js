@@ -52,11 +52,11 @@
   const clean = s => String(s || "").replace(/\s+/g, " ").trim();
   const urlOk = u => /^https:\/\/[^\s<>"']+$/i.test(u) && u.length <= LIM.url;
   // The exact text the reviewer's wallet signs. Deterministic: the same fields always give the same text.
-  const statement = ({name, role, specialty, fee, disclosure, url, address, regions, arrangements, avail, confirmed, max, response, listed}) => ["LGTIE REVIEWER PROFILE", "Name: " + clean(name), "Role: " + clean(role), ...(clean(specialty) ? ["Specialty: " + clean(specialty)] : []), ...(clean(fee) ? ["Fee: " + clean(fee)] : []), ...(clean(disclosure) ? ["Disclosure: " + clean(disclosure)] : []),
+  const statement = ({name, role, specialty, fee, disclosure, url, address, regions, arrangements, avail, confirmed, max, response, listed, passkey}) => [passkey ? "LGTIE REVIEWER PROFILE (passkey)" : "LGTIE REVIEWER PROFILE", "Name: " + clean(name), "Role: " + clean(role), ...(clean(specialty) ? ["Specialty: " + clean(specialty)] : []), ...(clean(fee) ? ["Fee: " + clean(fee)] : []), ...(clean(disclosure) ? ["Disclosure: " + clean(disclosure)] : []),
     // optional directory fields: present in the signed text only when set, so every earlier profile keeps verifying
     ...(clean(regions) ? ["Regions: " + clean(regions)] : []), ...(clean(arrangements) ? ["Fee arrangements: " + clean(arrangements).replace(/,/g, ", ")] : []), ...(avail ? ["Availability: " + (avail === "yes" ? "available" : "not available") + (confirmed ? " (confirmed " + confirmed + ")" : "")] : []),
     ...(clean(max) ? ["Maximum cases at once: " + clean(max)] : []), ...(clean(response) ? ["Typical response: " + clean(response)] : []), ...(listed ? ["Directory: listed (self-listed, not checked by LGtie)"] : []),
-    "Public page: " + clean(url), "Address: " + String(address).toLowerCase(), "I am the person named above. I control this address and the public page."].join("\n");
+    "Public page: " + clean(url), passkey ? "Passkey account: #" + passkey : "Address: " + String(address).toLowerCase(), passkey ? "I am the person named above. I control this passkey account and the public page." : "I am the person named above. I control this address and the public page."].join("\n");
   function validate({name, role, url, specialty, fee, disclosure, regions, arrangements, avail, confirmed, max, response, listed}) {
     name = clean(name); role = clean(role); url = clean(url); specialty = clean(specialty); fee = clean(fee); disclosure = clean(disclosure); regions = clean(regions); response = clean(response); max = clean(max); avail = clean(avail); confirmed = clean(confirmed); listed = !!listed;
     if (name.length < 2 || name.length > LIM.name) return {ok: false, error: "Enter your name (2 to " + LIM.name + " characters)."};
@@ -91,6 +91,29 @@
       return {ok: true, profile, code: makeCode(profile)};
     } catch (e) { return {ok: false, error: "That profile code could not be read."}; }
   }
+  // ---------- a reviewer who has only a passkey (docs/WAVE2-DESIGN.md) ----------
+  // The same profile, signed by a passkey instead of a wallet. The signature is a WebAuthn assertion over keccak256 of the statement, checked in the browser against the
+  // keys the passkey ACCOUNT holds on-chain right now. Because the identity is the account, a reviewer who replaces a device keeps it and only re-signs the profile.
+  const PREFIX2 = "lgtie-reviewer2.";
+  const idKey = p => p.passkey ? "pk:" + p.passkey : String(p.address || "").toLowerCase();
+  const digestPk = p => K.hex(K.keccak256(K.utf8(statement(p))));
+  const makeCodePk = p => PREFIX2 + b64u(JSON.stringify({n: p.name, r: p.role, ...(p.specialty ? {p: p.specialty} : {}), ...(p.fee ? {f: p.fee} : {}), ...(p.disclosure ? {d: p.disclosure} : {}), ...(p.regions ? {g: p.regions} : {}), ...(p.arrangements ? {m: p.arrangements} : {}), ...(p.avail ? {v: p.avail, t: p.confirmed} : {}), ...(p.max ? {x: p.max} : {}), ...(p.response ? {q: p.response} : {}), ...(p.listed ? {l: 1} : {}), u: p.url, i: String(p.passkey), s: p.sig}));
+  const codeOf = p => p.passkey ? makeCodePk(p) : makeCode(p);
+  /// keysOf(accountId) -> [{x, y, rpIdHash}]: the account's keys on-chain. Returns {ok, profile, code} or {ok: false, error}.
+  async function parsePk(code, keysOf) {
+    try {
+      code = clean(code); if (!code.startsWith(PREFIX2)) return {ok: false, error: "That is not a passkey reviewer profile code (it should start with " + PREFIX2 + ")."};
+      const o = JSON.parse(unb64u(code.slice(PREFIX2.length))), sg = o.s && typeof o.s === "object" ? {ad: String(o.s.ad), cd: String(o.s.cd), r: String(o.s.r), s: String(o.s.s)} : null;
+      const profile = {name: clean(o.n), role: clean(o.r), specialty: clean(o.p), fee: clean(o.f), disclosure: clean(o.d), regions: clean(o.g), arrangements: clean(o.m), avail: clean(o.v), confirmed: clean(o.t), max: clean(o.x), response: clean(o.q), listed: o.l === 1, url: clean(o.u), passkey: String(o.i || ""), address: "", sig: sg};
+      const v = validate(profile); if (!v.ok) return v;
+      if (!/^[1-9]\d{0,11}$/.test(profile.passkey)) return {ok: false, error: "The profile has no valid passkey account."}; if (!sg) return {ok: false, error: "The profile is not signed."};
+      Object.assign(profile, v);
+      const digest = digestPk(profile), keys = await keysOf(profile.passkey); if (!keys || !keys.length) return {ok: false, error: "That passkey account has no keys on-chain."};
+      for (const k of keys) if (await K.verifyAssertion(sg, k, digest)) return {ok: true, profile, code: makeCodePk(profile)};
+      return {ok: false, error: "The signature is not from a key of that passkey account, so this profile is not genuine."};
+    } catch (e) { return {ok: false, error: "That profile code could not be read."}; }
+  }
+  const parseAny = (code, keysOf) => clean(code).startsWith(PREFIX2) ? parsePk(code, keysOf) : Promise.resolve(parse(code));
   // The line added to the written terms of an agreement, so the identity is part of what both sides fingerprinted.
   const termsLine = p => "Reviewer identity: " + p.name + (p.role ? ", " + p.role : "") + (p.specialty ? ", specialty " + p.specialty : "") + (p.fee ? ", fee " + p.fee : "") + (p.disclosure ? ", disclosed relationships: " + p.disclosure : "") + ", " + p.url + " (signed profile fingerprint " + K.hex(K.keccak256(K.utf8(statement(p) + "\n" + p.sig))).slice(0, 18) + ")";
 
@@ -103,16 +126,16 @@
       const ctl = typeof AbortController !== "undefined" ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), ms);
       const res = await f(profile.url, {mode: "cors", credentials: "omit", signal: ctl && ctl.signal}); if (t) clearTimeout(t);
       if (!res.ok) return {status: "unreadable", why: "The page answered with an error."};
-      const text = (await res.text()).slice(0, 2000000), code = makeCode(profile);
-      return text.includes(code) || text.includes(profile.sig) ? {status: "verified"} : {status: "missing", why: "The page was read, but it does not contain the signed profile."};
+      const text = (await res.text()).slice(0, 2000000), code = codeOf(profile);
+      return text.includes(code) || (typeof profile.sig === "string" && text.includes(profile.sig)) ? {status: "verified"} : {status: "missing", why: "The page was read, but it does not contain the signed profile."};
     } catch (e) { return {status: "unreadable", why: "The browser is not allowed to read that page (most sites do not allow it), or it could not be reached."}; }
   }
 
   // ---------- relays: store and find a profile ----------
-  const tagOf = addr => "lgtie-rid-" + String(addr).toLowerCase(), DIRECTORY_TAG = "lgtie-directory";
+  const tagOf = addr => "lgtie-rid-" + String(addr).toLowerCase(), tagOfPk = id => "lgtie-rid-pk-" + id, DIRECTORY_TAG = "lgtie-directory";
   async function publish(profile, relays) {
-    const N_ = NOSTR(), sk = crypto.getRandomValues(new Uint8Array(32)), code = makeCode(profile);
-    const ev = {pubkey: N_.pubkeyOf(sk), created_at: Math.floor(Date.now() / 1000), kind: N_.KIND, tags: [["d", "rid-" + profile.address], ["t", "lgtie"], ["t", tagOf(profile.address)], ...(profile.listed ? [["t", DIRECTORY_TAG]] : [])], content: JSON.stringify({code})};
+    const N_ = NOSTR(), sk = crypto.getRandomValues(new Uint8Array(32)), code = codeOf(profile);
+    const ev = {pubkey: N_.pubkeyOf(sk), created_at: Math.floor(Date.now() / 1000), kind: N_.KIND, tags: [["d", "rid-" + idKey(profile)], ["t", "lgtie"], ["t", profile.passkey ? tagOfPk(profile.passkey) : tagOf(profile.address)], ...(profile.listed ? [["t", DIRECTORY_TAG]] : [])], content: JSON.stringify({code})};
     ev.id = await N_.idOf(ev); ev.sig = await N_.sign(N_.unhex(ev.id), sk);
     return N_.publish(relays || N_.relaysConfigured(), ev);
   }
@@ -134,7 +157,20 @@
     });
     mem.set(a, p); p.then(v => { if (!v) mem.delete(a); }); return p;
   }
-  const remember = profile => { try { localStorage.setItem(localKey(profile.address), makeCode(profile)); } catch (e) {} mem.delete(profile.address); };
+  const remember = profile => { try { localStorage.setItem(profile.passkey ? "lgtie.rid.pk." + profile.passkey : localKey(profile.address), codeOf(profile)); } catch (e) {} mem.delete(profile.passkey ? "pk:" + profile.passkey : profile.address); };
+  const keysOfAccount = id => window.TB_PASSKEYS && window.TB_PASSKEYS.accountKeys ? window.TB_PASSKEYS.accountKeys(Number(id)) : Promise.resolve([]);
+  /// The newest valid profile for a passkey account: this device first, then the relays for a few seconds.
+  function lookupPk(id, {relays, ms = 3500, fresh = false} = {}) {
+    id = String(id); const k = "pk:" + id; if (!fresh && mem.has(k)) return mem.get(k);
+    const p = new Promise(resolve => {
+      let best = null, done = false, stop = null; const finish = () => { if (done) return; done = true; try { stop && stop(); } catch (e) {} resolve(best ? best.profile : null); };
+      (async () => { try { const c = localStorage.getItem("lgtie.rid.pk." + id), r = c && await parsePk(c, keysOfAccount); if (r && r.ok && r.profile.passkey === id) best = {at: 0, profile: r.profile}; } catch (e) {} })();
+      const N_ = NOSTR(), t0 = Date.now();
+      try { stop = N_.listen(relays || N_.relaysConfigured(), {kinds: [N_.KIND], "#t": [tagOfPk(id)], limit: 20}, async ev => { try { const r = await parsePk(JSON.parse(ev.content).code, keysOfAccount); if (r.ok && r.profile.passkey === id && (!best || ev.created_at > best.at)) { best = {at: ev.created_at, profile: r.profile}; setTimeout(finish, Math.max(300, 900 - (Date.now() - t0))); } } catch (e) {} }); } catch (e) {}
+      setTimeout(finish, ms);
+    });
+    mem.set(k, p); p.then(v => { if (!v) mem.delete(k); }); return p;
+  }
 
   // ---------- browser UI ----------
   const short = a => a.slice(0, 6) + "…" + a.slice(-4), link = u => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https:\/\//, ""))}</a>`;
@@ -236,6 +272,50 @@
       } catch (e) { msg.innerHTML = `<span class="err">${esc(e && e.message ? e.message : String(e))}</span>`; }
     };
   }
+  /// #reviewer/passkey: a reviewer with only a passkey signs a profile (and can list themselves in the directory). No wallet needed.
+  function passkeyPage() {
+    const main = document.querySelector("#main"), $ = x => main.querySelector(x), P = window.TB_PASSKEYS;
+    main.innerHTML = `<h1>Be a reviewer with a passkey</h1><p class="lede">A reviewer decides the questions two people answered differently. You can do it with a passkey and no wallet: you sign, and whoever appoints you or submits your decision pays the small network fee. Your identity is your passkey <b>account</b>, so you keep it if you change phone.</p>
+      <div class="card"><div class="row"><button class="btn" id="rpk-find" type="button">Find my account with my passkey</button><a class="btn ghost" href="#join">I need a passkey first</a><span id="rpk-msg" class="small"></span></div></div><div id="rpk-body"></div>
+      <p class="small"><a href="#directory">Find a reviewer</a> · <a href="#reviewer">Activity record of every reviewer</a></p>`;
+    $("#rpk-find").onclick = async () => {
+      const m = $("#rpk-msg"); m.className = "small mute"; m.textContent = "Follow your device's prompt…";
+      try {
+        const r = await P.findAccount();
+        if (!r.accountId) { m.textContent = ""; $("#rpk-body").innerHTML = `<div class="note">No account is registered for this passkey yet. Create your passkey at <a href="#join">Get a passkey</a> and give the claim code to someone with a wallet, who registers it for a tiny fee. Then come back.</div>`; return; }
+        m.className = "small ok"; m.textContent = `✓ Account #${r.accountId} is controlled by your passkey.`; showForm(r);
+      } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); }
+    };
+    async function showForm({accountId, credentialId}) {
+      const body = $("#rpk-body"); body.innerHTML = `<div class="card" id="rpk-cur"><p class="small mute">Looking for a profile you published…</p></div>
+        <div class="note"><b>Sign a short statement with your passkey.</b> It costs nothing and sends no transaction. Whoever reads it can check that it came from a key of account #${accountId}.</div>
+        ${field("rpk-name", "Your name", "For example: Rafi Bello", 'maxlength="80"')}${field("rpk-role", "Role or organisation (optional)", "For example: community moderator", 'maxlength="100"')}${field("rpk-spec", "What you can judge (optional, separate with commas)", "For example: marketplace disputes, electronics", 'maxlength="120"')}${field("rpk-fee", "Your fee (optional)", "For example: 20 USDT per case, or free", 'maxlength="60"')}
+        <div class="field"><span>How you can be paid (optional)</span><div class="row" id="rpk-arr"><label class="check"><input type="checkbox" value="split"> <span>Split: each side pays half</span></label><label class="check"><input type="checkbox" value="sponsored"> <span>Business-sponsored: the business pays</span></label><label class="check"><input type="checkbox" value="volunteer"> <span>Volunteer: no fee</span></label></div><em class="small mute">Payment is made directly between the people and you. LGtie never holds or takes any of it, and cannot enforce it.</em></div>
+        ${field("rpk-reg", "Regions you know (optional, information only)", "For example: West Africa", 'maxlength="80"')}
+        <div class="fgrid2"><label class="field"><span>Availability (optional)</span><select id="rpk-av"><option value="">Not stating</option><option value="yes">Available for new cases</option><option value="no">Not available right now</option></select></label><label class="field"><span>Most cases at once (optional)</span><input id="rpk-max" type="text" inputmode="numeric" maxlength="2" placeholder="For example: 5"></label></div>
+        ${field("rpk-resp", "Typical response time (optional)", "For example: within 24 hours", 'maxlength="40"')}${field("rpk-dis", "Relationships to disclose", "For example: Independent. No employment, financial or personal tie to either party.", 'maxlength="200"')}${field("rpk-url", "A public page you control", "https://github.com/your-name", 'maxlength="200"')}
+        <label class="check"><input type="checkbox" id="rpk-list"> <span><b>List me in the reviewer directory.</b> It says "self-listed, not checked by LGtie". Needs a disclosure above.</span></label>
+        <div class="row"><button class="btn" id="rpk-sign" type="button">Sign with my passkey</button><span id="rpk-m2" class="small"></span></div><div id="rpk-out"></div>`;
+      lookupPk(accountId, {fresh: true}).then(p => { const el = body.querySelector("#rpk-cur"); if (el) el.innerHTML = p ? `<p style="font-size:18px;margin:0 0 4px">${nameHtml(p)} <span class="badge ok">signed by passkey account #${accountId}</span>${p.listed ? ` <span class="badge warn">listed in the directory</span>` : ""}</p>${detailsHtml(p)}<p class="small mute">This is your published profile. Sign again below to change it.</p>` : `<p class="small">No profile published for account #${accountId} yet.</p>`; });
+      body.querySelector("#rpk-sign").onclick = async () => {
+        const m2 = body.querySelector("#rpk-m2"), q = x => body.querySelector(x).value;
+        const v = validate({name: q("#rpk-name"), role: q("#rpk-role"), specialty: q("#rpk-spec"), fee: q("#rpk-fee"), disclosure: q("#rpk-dis"), url: q("#rpk-url"), regions: q("#rpk-reg"), arrangements: [...body.querySelectorAll("#rpk-arr input:checked")].map(x => x.value), avail: q("#rpk-av"), confirmed: today(), max: q("#rpk-max"), response: q("#rpk-resp"), listed: body.querySelector("#rpk-list").checked});
+        if (!v.ok) { m2.innerHTML = `<span class="err">${esc(v.error)}</span>`; return; }
+        if (!v.disclosure) { m2.innerHTML = `<span class="err">Say whether you have any relationship with the people you may judge (an employer, a financial tie, a friend). If none, write that you are independent.</span>`; return; }
+        try {
+          m2.textContent = "Follow your device's prompt…"; const base = {...v, passkey: String(accountId), address: ""}, sig = await window.TB_CARDS.sign({credentialId}, digestPk(base));
+          const r = await parsePk(makeCodePk({...base, sig}), keysOfAccount); if (!r.ok) throw new Error(r.error);
+          remember(r.profile); m2.textContent = "";
+          body.querySelector("#rpk-out").innerHTML = `<div class="card"><h4>Your profile is signed</h4><p class="small"><b>1.</b> Put this code on your public page so anyone can see the page and the passkey belong to the same person.</p><textarea readonly rows="3" style="width:100%" id="rpk-code">${esc(r.code)}</textarea><div class="row"><button class="btn small ghost" id="rpk-copy" type="button">Copy the code</button></div>
+            <p class="small"><b>2.</b> Publish it so both sides can see your name next to your account.</p><div class="row"><button class="btn small" id="rpk-pub" type="button">Publish my profile</button><span id="rpk-m3" class="small"></span></div>
+            <p class="small"><b>3.</b> After you have put the code on your page, check it.</p><div class="row"><button class="btn small ghost" id="rpk-chk" type="button">Check my public page</button><span id="rpk-m4" class="small"></span></div></div>`;
+          const o = body.querySelector("#rpk-out"); o.querySelector("#rpk-copy").onclick = async e => { try { await navigator.clipboard.writeText(r.code); e.target.textContent = "Copied"; } catch (x) { o.querySelector("#rpk-code").select(); } };
+          o.querySelector("#rpk-pub").onclick = async () => { const m3 = o.querySelector("#rpk-m3"); m3.textContent = "Publishing…"; const n = await publish(r.profile).catch(() => 0); m3.innerHTML = n ? `<span class="ok">Published to ${n} relay${n === 1 ? "" : "s"}.</span>` : `<span class="err">No relay accepted it. Your profile is kept on this device; try again later.</span>`; if (n) mem.delete("pk:" + accountId); };
+          o.querySelector("#rpk-chk").onclick = async () => { const m4 = o.querySelector("#rpk-m4"); m4.textContent = "Reading your page…"; const c = await checkPage(r.profile); m4.innerHTML = pageBadge(c) + (c.why ? ` <span class="small mute">${esc(c.why)}</span>` : ""); };
+        } catch (e) { m2.innerHTML = `<span class="err">${esc((e && e.message) || String(e))}</span>`; }
+      };
+    }
+  }
   // On the reviewer's own decision form: say plainly whether the people they are deciding for can see who they are.
   async function noteFor(el, addr) {
     if (!el || !ADDR.test(addr || "")) return; const p = await lookup(addr);
@@ -245,6 +325,6 @@
   // Pages are drawn at different times; fill any [data-rid] span that appears.
   if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") { let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => decorate(document), 120); }).observe(document.documentElement, {childList: true, subtree: true}); }
 
-  const api = {recover, personalHash, statement, validate, makeCode, parse, termsLine, checkPage, publish, lookup, remember, decorate, profileCard, noteFor, PREFIX, tagOf, DIRECTORY_TAG, ARRANGEMENTS, today, availability, detailsHtml, ARR_LABEL, nameHtml, link};
+  const api = {recover, personalHash, statement, validate, makeCode, parse, termsLine, checkPage, publish, lookup, remember, decorate, profileCard, noteFor, PREFIX, tagOf, DIRECTORY_TAG, ARRANGEMENTS, today, availability, detailsHtml, ARR_LABEL, nameHtml, link, PREFIX2, idKey, digestPk, makeCodePk, parsePk, parseAny, codeOf, tagOfPk, lookupPk, passkeyPage};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else window.TB_RID = api;
 })();

@@ -362,6 +362,8 @@
     if (view === "card") return window.TB_CARDS.page([key, ...rest].join("/"));
     if (view === "cards") return window.TB_CARDS.list();
     if (view === "auto") return window.TB_AUTOPREVIEW.page(key);   // unlisted preview, see docs/AUTO-QUESTIONS.md
+    if (view === "reviewer" && key === "passkey") return window.TB_RID.passkeyPage();
+    if (view === "reviewer" && /^pk\d+$/.test(key || "")) return window.TB_DIRECTORY.recordPk(key);
     if (view === "reviewer") return key ? window.TB_CASES.reviewer(key) : window.TB_CASES.reviewers();
     if (view === "receipt") return key ? window.TB_CASES.receipt(key) : window.TB_CASES.list();
     if (view === "for-business") return forBusiness();

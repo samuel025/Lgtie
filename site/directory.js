@@ -30,7 +30,8 @@
   function fromWalletCase(c) { const parties = [c.filer, c.decider].filter(x => !zero(x)).map(x => x.toLowerCase()); return {reviewer: c.reviewer, status: c.status, hadDispute: c.disputed !== 0n, acked: false, parties, business: zero(c.decider) ? null : c.decider.toLowerCase()}; }
   function fromPasskeyCase(c) {
     const f = partyKey(c.filer), d = partyKey(c.decider), wallets = [f, d].filter(k => k && !k.startsWith("pk:"));
-    return {reviewer: c.reviewer, status: c.status, hadDispute: c.disputed !== 0n, acked: !!c.reviewerAcked, parties: [f, d].filter(Boolean), business: wallets.length === 1 ? wallets[0] : null};
+    const rv = (c.reviewerPasskey || 0n) > 0n ? "pk:" + c.reviewerPasskey : c.reviewer;   // TiebreakCaseV8: a reviewer can be a passkey account
+    return {reviewer: rv, status: c.status, hadDispute: c.disputed !== 0n, acked: !!c.reviewerAcked, parties: [f, d].filter(Boolean), business: wallets.length === 1 ? wallets[0] : null};
   }
   const api = {computeStats, priorWith, partyKey, fromWalletCase, fromPasskeyCase, MIN_PARTIES_FOR_PERCENT};
   if (isNode) { module.exports = api; return; }
@@ -52,16 +53,21 @@
     return chainCache;
   }
   /// Profiles that reviewers listed on the public relays (each is a signed choice to be listed), newest per address. Resolves after a few seconds.
+  const keysOf = id => window.TB_PASSKEYS.accountKeys(Number(id));
+  /// The identity a listing is known by: the wallet address, or pk:<account> for a reviewer who signs with a passkey.
+  const keyOf = p => R().idKey(p);
   function fetchListings({ms = 4500, relays} = {}) {
     return new Promise(resolve => {
-      const best = new Map(); let done = false, stop = null, reached = false;
+      const best = new Map(); let done = false, stop = null, reached = false, pending = 0, closing = false;
       const finish = () => { if (done) return; done = true; try { stop && stop(); } catch (e) {} resolve({list: [...best.values()].map(x => x.profile), reached}); };
       try {
-        const N = window.TB_NOSTR; stop = N.listen(relays || N.relaysConfigured(), {kinds: [N.KIND], "#t": [R().DIRECTORY_TAG], limit: 300}, ev => {
-          reached = true; try { const r = R().parse(JSON.parse(ev.content).code); if (r.ok && r.profile.listed) { const cur = best.get(r.profile.address); if (!cur || ev.created_at > cur.at) best.set(r.profile.address, {at: ev.created_at, profile: r.profile}); } } catch (e) {}
+        const N = window.TB_NOSTR; stop = N.listen(relays || N.relaysConfigured(), {kinds: [N.KIND], "#t": [R().DIRECTORY_TAG], limit: 300}, async ev => {
+          reached = true; pending++;
+          try { const r = await R().parseAny(JSON.parse(ev.content).code, keysOf); if (r.ok && r.profile.listed) { const k = keyOf(r.profile), cur = best.get(k); if (!cur || ev.created_at > cur.at) best.set(k, {at: ev.created_at, profile: r.profile}); } } catch (e) {}
+          pending--; if (closing && !pending) finish();
         }, st => { if (st && st.open > 0) reached = true; });
       } catch (e) {}
-      setTimeout(finish, ms);
+      setTimeout(() => { closing = true; if (!pending) finish(); else setTimeout(finish, 4000); }, ms);   // wait briefly for passkey profiles still being checked against the chain
     });
   }
 
@@ -76,20 +82,20 @@
     const conc = st.bizCases ? `<br>Independence: the most frequent wallet party was in <b>${Math.round(100 * st.topShare)}%</b> of the ${st.bizCases} cases that have one (${st.topCount}), across <b>${st.businesses}</b> wallet part${st.businesses === 1 ? "y" : "ies"}. A high share is a reason to ask questions, not proof of bias.` : "";
     return `<p class="small"><b>Record from the chain</b> (read live, latest 200 cases per contract): ${lines.join(" · ")}.<br>${pcs}${conc}</p>`;
   }
-  function listingHtml(p, st, mode) {
+  function listingHtml(p, st, mode, walletOnly) {
     const spec = p.specialty ? p.specialty.split(",").map(x => x.trim()).filter(Boolean).map(x => `<span class="badge">${esc(x)}</span>`).join(" ") : "";
-    return `<div class="card dircard" data-addr="${p.address}"><p style="margin:0 0 4px;font-size:18px">${R().nameHtml(p)} <span class="badge warn">self-listed · not checked by LGtie</span></p>
+    return `<div class="card dircard" data-addr="${keyOf(p)}"><p style="margin:0 0 4px;font-size:18px">${R().nameHtml(p)} <span class="badge warn">self-listed · not checked by LGtie</span></p>
       ${spec ? `<p class="small" style="margin:4px 0">${spec}${p.fee ? ` <span class="small">Fee: <b>${esc(p.fee)}</b></span>` : ""}</p>` : p.fee ? `<p class="small">Fee: <b>${esc(p.fee)}</b></p>` : ""}
       ${R().detailsHtml(p)}
       <p class="small">Disclosed relationships: <b>${esc(p.disclosure)}</b> <span class="mute">(their own statement; LGtie cannot check it)</span></p>
-      <p class="small">Signed with <code>${short(p.address)}</code> · public page ${R().link(p.url)} · <a href="#reviewer/${p.address}">full record</a></p>
-      ${statsHtml(st)}${mode === "pick" ? `<div class="row"><button class="btn small" data-choose="${p.address}" type="button">Choose this reviewer</button></div>` : ""}</div>`;
+      <p class="small">Signed with ${p.passkey ? `passkey account <b>#${esc(p.passkey)}</b> <span class="badge">no wallet needed</span>` : `<code>${short(p.address)}</code>`} · public page ${R().link(p.url)} · <a href="#reviewer/${p.passkey ? "pk" + p.passkey : p.address}">full record</a></p>
+      ${statsHtml(st)}${mode === "pick" ? (p.passkey && walletOnly ? `<p class="small mute">A passkey reviewer cannot be named inside an agreement or card. They can be appointed once a dispute starts.</p>` : `<div class="row"><button class="btn small" data-choose="${keyOf(p)}" type="button">Choose this reviewer</button></div>`) : ""}</div>`;
   }
   const availRank = p => { const a = R().availability(p); return a.state === "available" ? 0 : a.state === "none" || a.state === "stale" ? 1 : 2; };
   /// Filter by what people ask for; sort by availability then experience (decided cases), never by a rating.
   function arrange(list, stats, f) {
     return list.filter(p => (!f.text || (p.specialty + " " + p.name + " " + p.role + " " + p.regions).toLowerCase().includes(f.text.toLowerCase())) && (!f.avail || R().availability(p).state === "available") && (!f.arr || (p.arrangements || "").split(",").includes(f.arr)))
-      .sort((x, y) => availRank(x) - availRank(y) || ((stats.get(y.address) || {}).decided || 0) - ((stats.get(x.address) || {}).decided || 0) || x.name.localeCompare(y.name));
+      .sort((x, y) => availRank(x) - availRank(y) || ((stats.get(keyOf(y)) || {}).decided || 0) - ((stats.get(keyOf(x)) || {}).decided || 0) || x.name.localeCompare(y.name));
   }
   const controls = () => `<div class="card"><div class="fgrid2"><label class="field"><span>Search specialties, names, regions</span><input id="dr-q" type="text" placeholder="For example: freelance, electronics"></label>
     <label class="field"><span>How the fee is paid</span><select id="dr-arr"><option value="">Any</option><option value="split">Split between the two sides</option><option value="sponsored">Paid by the business</option><option value="volunteer">Volunteer (free)</option></select></label></div>
@@ -100,18 +106,19 @@
     main.innerHTML = `<h1>Find a reviewer</h1><p class="lede">A reviewer is the neutral person both sides accept to decide only the questions they answered differently. Anyone can list themselves here. <b>Nobody is checked or endorsed by LGtie.</b> You and the other side both have to accept whoever you choose, and either of you can say no.</p>
       <div class="note"><b>Paying a reviewer.</b> A reviewer's fee is agreed and paid directly between you and them. LGtie takes no cut, never holds the money and cannot make anyone pay, so agree it first: split between the two sides, paid by the business, or free. Do not pay anyone before they confirm they will take the case.</div>
       ${controls()}<div id="dr-list"><p class="mute">Looking for listed reviewers on the public relays…</p></div>
-      <p class="small mute">Want to be listed? Open your own address at <a href="#reviewer">Reviewers</a>, choose <i>This is my address: set up my profile</i> and tick the listing box. <a href="#reviewer">Activity record of every reviewer</a></p>`;
+      <p class="small mute">Want to be listed? <b>With a wallet:</b> open your own address at <a href="#reviewer">Reviewers</a>, choose <i>This is my address: set up my profile</i> and tick the listing box. <b>With only a passkey:</b> <a href="#reviewer/passkey">set up a profile without a wallet</a>. <a href="#reviewer">Activity record of every reviewer</a></p>`;
     const {list, reached} = await fetchListings(), stats = new Map();   // listings first; the chain record fills in when the cases have been read
     const f = {text: "", avail: false, arr: ""}, draw = () => {
       const shown = arrange(list, stats, f);
-      $("#dr-list").innerHTML = shown.length ? shown.map(p => listingHtml(p, stats.get(p.address), "view")).join("") : `<div class="card"><p>${list.length ? "No listed reviewer matches. Loosen the filters." : reached ? "Nobody has listed themselves yet." : "Could not reach the public relays, so listings cannot be shown right now. Try again in a moment."}</p></div>`;
+      $("#dr-list").innerHTML = shown.length ? shown.map(p => listingHtml(p, stats.get(keyOf(p)), "view")).join("") : `<div class="card"><p>${list.length ? "No listed reviewer matches. Loosen the filters." : reached ? "Nobody has listed themselves yet." : "Could not reach the public relays, so listings cannot be shown right now. Try again in a moment."}</p></div>`;
     };
     $("#dr-q").oninput = e => { f.text = e.target.value.trim(); draw(); }; $("#dr-av").onchange = e => { f.avail = e.target.checked; draw(); }; $("#dr-arr").onchange = e => { f.arr = e.target.value; draw(); }; draw();
-    loadCases().then(cases => { list.forEach(p => stats.set(p.address, computeStats(cases, p.address))); if ($("#dr-list")) draw(); });
+    loadCases().then(cases => { list.forEach(p => stats.set(keyOf(p), computeStats(cases, keyOf(p)))); if ($("#dr-list")) draw(); });
   }
 
   // ---------- the picker: a window other screens open to fill in a reviewer's address ----------
-  async function pick(onPick) {
+  async function pick(onPick, opts = {}) {
+    const walletOnly = !!opts.walletOnly;
     const bg = document.createElement("div"); bg.className = "modalbg"; bg.setAttribute("role", "dialog"); bg.setAttribute("aria-label", "Choose a reviewer");
     bg.innerHTML = `<div class="modal"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Choose a reviewer</h2><button class="btn small ghost" data-close type="button">Close</button></div>
       <p class="small mute">Self-listed, not checked by LGtie. The reviewer's fee is paid directly between you and them. The other side still has to accept whoever you choose.</p>${controls()}<div id="dr-list"><p class="mute">Looking for listed reviewers…</p></div></div>`;
@@ -120,20 +127,30 @@
     const {list, reached} = await fetchListings(); if (!bg.isConnected) return;
     const stats = new Map(), f = {text: "", avail: false, arr: ""}, root = bg.querySelector(".modal");
     const draw = () => { const shown = arrange(list, stats, f), box = root.querySelector("#dr-list");
-      box.innerHTML = shown.length ? shown.map(p => listingHtml(p, stats.get(p.address), "pick")).join("") : `<div class="card"><p>${list.length ? "No listed reviewer matches." : reached ? "Nobody has listed themselves yet." : "Could not reach the public relays."}</p></div>`;
-      box.querySelectorAll("[data-choose]").forEach(b => b.onclick = () => { const p = list.find(x => x.address === b.dataset.choose); close(); onPick(p.address, p); }); };
+      box.innerHTML = shown.length ? shown.map(p => listingHtml(p, stats.get(keyOf(p)), "pick", walletOnly)).join("") : `<div class="card"><p>${list.length ? "No listed reviewer matches." : reached ? "Nobody has listed themselves yet." : "Could not reach the public relays."}</p></div>`;
+      box.querySelectorAll("[data-choose]").forEach(b => b.onclick = () => { const p = list.find(x => keyOf(x) === b.dataset.choose); close(); onPick(p.passkey ? "#" + p.passkey : p.address, p); }); };
     root.querySelector("#dr-q").oninput = e => { f.text = e.target.value.trim(); draw(); }; root.querySelector("#dr-av").onchange = e => { f.avail = e.target.checked; draw(); }; root.querySelector("#dr-arr").onchange = e => { f.arr = e.target.value; draw(); }; draw();
-    loadCases().then(cases => { list.forEach(p => stats.set(p.address, computeStats(cases, p.address))); if (bg.isConnected) draw(); });
+    loadCases().then(cases => { list.forEach(p => stats.set(keyOf(p), computeStats(cases, keyOf(p)))); if (bg.isConnected) draw(); });
   }
   /// A "Choose from the directory" button next to a reviewer-address input.
-  const pickButton = (inputSel, after) => `<button class="btn small ghost" type="button" data-dirpick="${esc(inputSel)}">Choose from the directory</button>`;
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-dirpick]"); if (!b) return; e.preventDefault(); pick((addr, p) => { const inp = document.querySelector(b.dataset.dirpick); if (inp) { inp.value = addr; inp.dispatchEvent(new Event("input", {bubbles: true})); inp.dispatchEvent(new Event("change", {bubbles: true})); } }); });
+  const pickButton = (inputSel, walletOnly) => `<button class="btn small ghost" type="button" data-dirpick="${esc(inputSel)}"${walletOnly ? ' data-walletonly="1"' : ""}>Choose from the directory</button>`;
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-dirpick]"); if (!b) return; e.preventDefault(); pick((addr, p) => { const inp = document.querySelector(b.dataset.dirpick); if (inp) { inp.value = addr; inp.dispatchEvent(new Event("input", {bubbles: true})); inp.dispatchEvent(new Event("change", {bubbles: true})); } }, {walletOnly: b.dataset.walletonly === "1"}); });
   /// For the screen where someone proposes a reviewer: what they said, and what the chain shows about this reviewer and the people involved.
   async function appointmentInfo(addr, partyKeys) {
-    const [p, cases] = await Promise.all([R().lookup(addr), loadCases()]), prior = priorWith(cases, addr, partyKeys || []), st = computeStats(cases, addr);
+    const isPk = String(addr).startsWith("pk:"), label = isPk ? "passkey account #" + addr.slice(3) : "<code>" + short(addr) + "</code>";
+    const [p, cases] = await Promise.all([isPk ? R().lookupPk(addr.slice(3)) : R().lookup(addr), loadCases()]), prior = priorWith(cases, addr, partyKeys || []), st = computeStats(cases, addr);
     const conflict = prior ? `<p class="small"><span class="badge warn">chain shows ${prior} earlier case${prior === 1 ? "" : "s"}</span> where this reviewer was named and one of the two sides was a party. Ask whether that is a problem.</p>` : `<p class="small mute">The chain shows no earlier case where this reviewer was named and one of you was a party. That is not a complete conflict check.</p>`;
-    return `<div class="card"><p class="small" style="margin:0 0 6px"><b>About <code>${short(addr)}</code></b></p>${p ? `<p style="margin:0 0 4px">${R().nameHtml(p)} ${p.listed ? `<span class="badge warn">self-listed · not checked by LGtie</span>` : `<span class="badge ok">identity signed by this wallet</span>`}</p>${p.fee ? `<p class="small">Fee: <b>${esc(p.fee)}</b></p>` : ""}${R().detailsHtml(p)}<p class="small">Disclosed relationships: <b>${esc(p.disclosure || "none stated")}</b> <span class="mute">(their own statement)</span></p>` : `<p class="small"><span class="badge warn">address only</span> No signed identity found.</p>`}${conflict}${statsHtml(st)}
+    return `<div class="card"><p class="small" style="margin:0 0 6px"><b>About ${label}</b></p>${p ? `<p style="margin:0 0 4px">${R().nameHtml(p)} ${p.listed ? `<span class="badge warn">self-listed · not checked by LGtie</span>` : `<span class="badge ok">identity signed by ${p.passkey ? "this passkey account" : "this wallet"}</span>`}</p>${p.fee ? `<p class="small">Fee: <b>${esc(p.fee)}</b></p>` : ""}${R().detailsHtml(p)}<p class="small">Disclosed relationships: <b>${esc(p.disclosure || "none stated")}</b> <span class="mute">(their own statement)</span></p>` : `<p class="small"><span class="badge warn">${isPk ? "account number only" : "address only"}</span> No signed identity found.</p>`}${conflict}${statsHtml(st)}
       <p class="small mute"><b>Fee.</b> Agree who pays and how before the reviewer starts: split between you, paid by the business, or free. It is paid directly to them. LGtie cannot enforce it, and the reviewer should confirm they are taking the case before anyone pays.</p></div>`;
   }
-  window.TB_DIRECTORY = {page, pick, pickButton, appointmentInfo, computeStats, priorWith, loadCases, fetchListings, partyKey};
+  /// #reviewer/pk<account>: the record of a reviewer who uses only a passkey: their signed profile and what the chain shows they did.
+  async function recordPk(id) {
+    const main = document.querySelector("#main"); id = String(id).replace(/^pk/, "");
+    if (!/^[1-9]\d{0,11}$/.test(id)) { main.innerHTML = `<h1>Reviewer record</h1><p class="err">That is not a passkey account number. <a href="#directory">Find a reviewer</a>.</p>`; return; }
+    main.innerHTML = `<h1>Reviewer: passkey account #${id}</h1><p class="small mute">An identity that signs with a passkey, no wallet. · <a href="#directory">Find a reviewer</a> · <a href="#reviewer">All reviewers</a></p><div class="card" id="rpk-card"><p class="mute">Reading the public network…</p></div><div class="card" id="rpk-stats"><p class="mute">Reading cases from X Layer…</p></div>
+      <div class="note">This is a record of activity and a profile the reviewer wrote about themselves. LGtie has not checked either. It cannot show whether a decision was right.</div>`;
+    R().lookupPk(id, {fresh: true}).then(p => { const el = main.querySelector("#rpk-card"); if (el) el.innerHTML = p ? `<p style="font-size:18px;margin:0 0 4px">${R().nameHtml(p)} <span class="badge ok">signed by passkey account #${id}</span>${p.listed ? ` <span class="badge warn">self-listed · not checked by LGtie</span>` : ""}</p>${R().detailsHtml(p)}<p class="small">Public page ${R().link(p.url)}</p>` : `<p class="small"><span class="badge warn">account number only</span> This account has not published a signed profile.</p>`; });
+    loadCases().then(cases => { const el = main.querySelector("#rpk-stats"); if (el) el.innerHTML = statsHtml(computeStats(cases, "pk:" + id)); }).catch(() => { const el = main.querySelector("#rpk-stats"); if (el) el.innerHTML = `<p class="err">X Layer could not be reached.</p>`; });
+  }
+  window.TB_DIRECTORY = {recordPk, page, pick, pickButton, appointmentInfo, computeStats, priorWith, loadCases, fetchListings, partyKey};
 })();

@@ -39,18 +39,7 @@
     return {ad: K.hex(t[0]), cd: t[1], r: hx(t[4]), s: hx(t[5])};
   }
   /// Checks a signature in the browser, the same things the contract checks: the challenge is this digest, it is for this key's site and user-verified, and it verifies.
-  async function verify(sig, claim, digestHex) {
-    try {
-      const k = keyOf(claim), ad = K.unhex(sig.ad), cdj = JSON.parse(sig.cd);
-      if (cdj.type !== "webauthn.get" || cdj.challenge !== K.b64u(K.unhex(digestHex))) return false;
-      if (K.hex(ad.slice(0, 32)).toLowerCase() !== k.rpIdHash || !(ad[32] & 4)) return false;
-      const raw = new Uint8Array(65); raw[0] = 4; raw.set(K.unhex(hx(k.x)), 1); raw.set(K.unhex(hx(k.y)), 33);
-      const pub = await crypto.subtle.importKey("raw", raw, {name: "ECDSA", namedCurve: "P-256"}, false, ["verify"]);
-      const rs = new Uint8Array(64); rs.set(K.unhex(sig.r), 0); rs.set(K.unhex(sig.s), 32);
-      const msg = new Uint8Array(ad.length + 32); msg.set(ad); msg.set(K.unhex(await sha256(sig.cd)), ad.length);
-      return await crypto.subtle.verify({name: "ECDSA", hash: "SHA-256"}, pub, rs, msg);
-    } catch { return false; }
-  }
+  async function verify(sig, claim, digestHex) { return K.verifyAssertion(sig, keyOf(claim), digestHex); }
   const assertionOf = sig => [K.unhex(sig.ad), sig.cd, sig.cd.indexOf('"type":"webauthn.get"'), sig.cd.indexOf('"challenge":"'), BigInt(sig.r), BigInt(sig.s)];
   const signerOf = (claim, sig) => { const k = keyOf(claim); return [[k.x, k.y, k.rpIdHash], k.handleHash, assertionOf(sig)]; };
   const anchorData = C => { const d = dealOf(C), t = termsTuple(C.t); return enc("anchor", [K.TERMS, K.SIGNER, K.SIGNER], [[t.ruleSetId, t.termsHash, t.reviewer, t.answerWindow, t.reviewWindow, t.expiry, t.salt], signerOf(d.k, C.sa), signerOf(C.k, C.sb)]); };

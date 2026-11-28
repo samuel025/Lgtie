@@ -137,6 +137,21 @@
   }
   const sigAuthTuple = (nonce, deadline, keyIndex, assertion) => [nonce, deadline, keyIndex, assertion];
 
-  const api = {keccak256, keccak: kHex, hex, unhex, utf8, concat, u256, encode, call, typeStr, ASSERTION, SIGAUTH, KEY, PARTY, DOMAIN, payload, challenge, b64u, unb64u, derToRS, assertionTuple, sigAuthTuple, CARD, keyHash, cardDigest, TERMS, SIGNER};
+  /// Checks a passkey's WebAuthn signature over a 32-byte digest (the digest is the challenge) for a given public key, the same things the contract checks:
+  /// the challenge is this digest, it is for the key's site (rpIdHash) and user-verified, and the P-256 signature verifies. `sig` = {ad, cd, r, s} (hex, the
+  /// client data as text). Works in the browser and in Node 20+ (SubtleCrypto).
+  async function verifyAssertion(sig, key, digestHex) {
+    try {
+      const h32 = n => "0x" + BigInt(n).toString(16).padStart(64, "0"), ad = unhex(sig.ad), cdj = JSON.parse(sig.cd), sub = globalThis.crypto.subtle;
+      if (cdj.type !== "webauthn.get" || cdj.challenge !== b64u(unhex(digestHex))) return false;
+      if (hex(ad.slice(0, 32)).toLowerCase() !== String(key.rpIdHash).toLowerCase() || !(ad[32] & 4)) return false;
+      const raw = new Uint8Array(65); raw[0] = 4; raw.set(unhex(h32(key.x)), 1); raw.set(unhex(h32(key.y)), 33);
+      const pub = await sub.importKey("raw", raw, {name: "ECDSA", namedCurve: "P-256"}, false, ["verify"]), rs = new Uint8Array(64); rs.set(unhex(sig.r), 0); rs.set(unhex(sig.s), 32);
+      const cdh = new Uint8Array(await sub.digest("SHA-256", new TextEncoder().encode(sig.cd)));
+      return await sub.verify({name: "ECDSA", hash: "SHA-256"}, pub, rs, concat([ad, cdh]));
+    } catch (e) { return false; }
+  }
+
+  const api = {verifyAssertion, keccak256, keccak: kHex, hex, unhex, utf8, concat, u256, encode, call, typeStr, ASSERTION, SIGAUTH, KEY, PARTY, DOMAIN, payload, challenge, b64u, unb64u, derToRS, assertionTuple, sigAuthTuple, CARD, keyHash, cardDigest, TERMS, SIGNER};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else window.TB_PK = api;
 })();

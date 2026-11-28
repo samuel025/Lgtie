@@ -105,4 +105,27 @@ ok("the V8 appointment payloads match what TiebreakCaseV8 hashes", () => {
   }
   assert.equal(K.hex(K.payload.appt.evidence(9, 255, H, "my reasons")), k("f(string,uint256,uint8,bytes32,bytes32)", "REVIEWER_EVIDENCE", "9", "255", H, cast("keccak", "0x" + Buffer.from("my reasons").toString("hex"))));
 });
+// ---- a passkey's WebAuthn signature, checked in the browser (and here in Node) exactly as the contract does
+import crypto from "node:crypto";
+const webauthn = ({digestHex, rpId = "lgtie.example", uv = true, tamper} = {}) => {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" }), jwk = publicKey.export({ format: "jwk" });
+  const be = b64 => BigInt("0x" + Buffer.from(b64, "base64url").toString("hex")), rpIdHash = "0x" + crypto.createHash("sha256").update(rpId).digest("hex");
+  const ad = Buffer.concat([Buffer.from(rpIdHash.slice(2), "hex"), Buffer.from([uv ? 0x05 : 0x01]), Buffer.alloc(4)]), cd = JSON.stringify({ type: "webauthn.get", challenge: Buffer.from(digestHex.slice(2), "hex").toString("base64url"), origin: "https://" + rpId, crossOrigin: false });
+  const sig = crypto.sign("sha256", Buffer.concat([ad, crypto.createHash("sha256").update(cd).digest()]), { key: privateKey, dsaEncoding: "ieee-p1363" });
+  return { key: { x: be(jwk.x), y: be(jwk.y), rpIdHash }, sig: { ad: "0x" + ad.toString("hex"), cd: tamper === "cd" ? cd.replace("webauthn.get", "webauthn.create") : cd, r: "0x" + sig.subarray(0, 32).toString("hex"), s: "0x" + sig.subarray(32).toString("hex") } };
+};
+const D = "0x" + "ab".repeat(32);
+await new Promise(r => r());
+const okAsync = async (name, fn) => { try { await fn(); n++; console.log("ok   " + name); } catch (e) { console.log("FAIL " + name + "\n     " + (e.message || e).toString().split("\n").slice(0, 4).join("\n     ")); process.exitCode = 1; } };
+await okAsync("verifyAssertion accepts a real passkey-style signature over the digest", async () => { const w = webauthn({ digestHex: D }); assert.equal(await K.verifyAssertion(w.sig, w.key, D), true); });
+await okAsync("verifyAssertion rejects another digest, another key, a changed signature, a missing user-verification flag, another site and changed client data", async () => {
+  const w = webauthn({ digestHex: D }), other = webauthn({ digestHex: D });
+  assert.equal(await K.verifyAssertion(w.sig, w.key, "0x" + "cd".repeat(32)), false);
+  assert.equal(await K.verifyAssertion(w.sig, other.key, D), false);
+  assert.equal(await K.verifyAssertion({ ...w.sig, r: "0x" + "11".repeat(32) }, w.key, D), false);
+  const noUv = webauthn({ digestHex: D, uv: false }); assert.equal(await K.verifyAssertion(noUv.sig, noUv.key, D), false);
+  assert.equal(await K.verifyAssertion(w.sig, { ...w.key, rpIdHash: "0x" + crypto.createHash("sha256").update("evil.example").digest("hex") }, D), false);
+  const tam = webauthn({ digestHex: D, tamper: "cd" }); assert.equal(await K.verifyAssertion(tam.sig, tam.key, D), false);
+  assert.equal(await K.verifyAssertion({ ad: "0x", cd: "not json", r: "0x", s: "0x" }, w.key, D), false);   // garbage never throws
+});
 console.log(process.exitCode ? "FAILED" : `all ${n} passed`);

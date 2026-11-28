@@ -138,4 +138,47 @@ await ok("validate() checks the directory fields", () => {
   assert.equal(v({avail: "no", confirmed: R.today()}).avail, "no");
 });
 await ok("an unset availability carries no date into the signed text", () => { assert.doesNotMatch(R.statement({...FIELDS, avail: "", confirmed: "2026-01-01"}), /Availability/); assert.match(R.statement({...FIELDS, avail: "yes", confirmed: "2026-01-01"}), /Availability: available \(confirmed 2026-01-01\)/); });
+
+// ---- a reviewer with only a passkey: the same profile, signed by the account's passkey (docs/WAVE2-DESIGN.md)
+import crypto from "node:crypto";
+const be = b64 => BigInt("0x" + Buffer.from(b64, "base64url").toString("hex")), RPID = "lgtie.example", RPH = "0x" + crypto.createHash("sha256").update(RPID).digest("hex");
+const newKey = () => { const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" }), j = publicKey.export({ format: "jwk" }); return { priv: privateKey, key: { x: be(j.x), y: be(j.y), rpIdHash: RPH } }; };
+const passkeySign = (k, digestHex) => { const ad = Buffer.concat([Buffer.from(RPH.slice(2), "hex"), Buffer.from([5]), Buffer.alloc(4)]), cd = JSON.stringify({ type: "webauthn.get", challenge: Buffer.from(digestHex.slice(2), "hex").toString("base64url"), origin: "https://" + RPID, crossOrigin: false }); const sg = crypto.sign("sha256", Buffer.concat([ad, crypto.createHash("sha256").update(cd).digest()]), { key: k.priv, dsaEncoding: "ieee-p1363" }); return { ad: "0x" + ad.toString("hex"), cd, r: "0x" + sg.subarray(0, 32).toString("hex"), s: "0x" + sg.subarray(32).toString("hex") }; };
+const PKF = { name: "Rafi Bello", role: "community moderator", url: "https://github.com/rafi-b", disclosure: "Independent: no tie to any business", specialty: "Marketplace disputes", fee: "free", arrangements: "volunteer", avail: "yes", confirmed: R.today(), max: "4", response: "within a day", listed: true };
+const pkProfile = (k, id = "12", f = PKF) => { const base = { ...f, passkey: id, address: "" }; return { ...base, sig: passkeySign(k, R.digestPk(base)) }; };
+const k1 = newKey(), k2 = newKey(), keysOf = keys => async id => (id === "12" ? keys : []);
+await ok("a passkey profile's statement names the account, a wallet profile's text is unchanged", () => {
+  const t = R.statement({ ...PKF, passkey: "12", address: "" }); assert.match(t, /^LGTIE REVIEWER PROFILE \(passkey\)\n/); assert.match(t, /Passkey account: #12\nI am the person named above\. I control this passkey account and the public page\.$/); assert.doesNotMatch(t, /Address:/);
+  assert.equal(R.statement(FIELDS).split("\n")[0], "LGTIE REVIEWER PROFILE"); assert.match(R.statement(FIELDS), /Address: 0x70997970/);
+});
+await ok("a profile signed by a key of the account verifies, with every field, and round-trips through its code", async () => {
+  const r = await R.parsePk(R.makeCodePk(pkProfile(k1)), keysOf([k1.key])); assert.equal(r.ok, true, r.error); assert.equal(r.profile.passkey, "12"); assert.equal(r.profile.listed, true); assert.equal(r.profile.arrangements, "volunteer"); assert.equal(r.profile.max, "4"); assert.ok(r.code.startsWith(R.PREFIX2));
+  assert.equal((await R.parseAny(r.code, keysOf([k1.key]))).ok, true); assert.equal((await R.parseAny(R.makeCode({ ...FIELDS, sig: SIG }), keysOf([]))).ok, true);   // both kinds go through parseAny
+});
+await ok("changing any signed field breaks it, including the choice to be listed", async () => {
+  const p = pkProfile(k1); for (const [f, v] of [["name", "Someone Else"], ["listed", false], ["fee", "1 USDT"], ["max", "50"], ["avail", "no"], ["regions", "Europe"], ["url", "https://evil.example/x"]]) assert.equal((await R.parsePk(R.makeCodePk({ ...p, [f]: v }), keysOf([k1.key]))).ok, false, f);
+});
+await ok("the signature is for one account: the same signature under another account number is refused", async () => {
+  const p = pkProfile(k1); assert.equal((await R.parsePk(R.makeCodePk({ ...p, passkey: "13" }), async () => [k1.key])).ok, false);
+});
+await ok("a key that is not one of the account's keys cannot sign for it", async () => {
+  assert.equal((await R.parsePk(R.makeCodePk(pkProfile(k2)), keysOf([k1.key]))).ok, false); assert.equal((await R.parsePk(R.makeCodePk(pkProfile(k1)), keysOf([]))).ok, false);
+});
+await ok("key rotation: a profile signed by an old key stops verifying once that key is removed, and re-signing with the new key restores it; the identity (the account) never changed", async () => {
+  const old = R.makeCodePk(pkProfile(k1)); assert.equal((await R.parsePk(old, keysOf([k1.key]))).ok, true);
+  assert.equal((await R.parsePk(old, keysOf([k2.key]))).ok, false);                                     // the old key was removed
+  assert.equal((await R.parsePk(old, keysOf([k1.key, k2.key]))).ok, true);                              // both keys held: still fine
+  const re = await R.parsePk(R.makeCodePk(pkProfile(k2)), keysOf([k2.key])); assert.equal(re.ok, true); assert.equal(re.profile.passkey, "12");
+});
+await ok("a passkey profile needs the same things a wallet profile does: a disclosure to be listed, a real account number, a signature", async () => {
+  assert.equal((await R.parsePk(R.makeCodePk({ ...pkProfile(k1, "12", { ...PKF, disclosure: "" }) }), keysOf([k1.key]))).ok, false);
+  for (const bad of ["0", "abc", "", "1234567890123"]) assert.equal((await R.parsePk(R.makeCodePk({ ...pkProfile(k1), passkey: bad }), async () => [k1.key])).ok, false, bad);
+  const unsigned = R.makeCodePk({ ...pkProfile(k1), sig: null }); assert.equal((await R.parsePk(unsigned, keysOf([k1.key]))).ok, false);
+});
+await ok("garbage never throws, and a wallet code is not accepted as a passkey code", async () => {
+  for (const junk of ["", "x", R.PREFIX2 + "!!!", R.PREFIX2 + Buffer.from("{}").toString("base64url"), R.makeCode({ ...FIELDS, sig: SIG })]) assert.equal((await R.parsePk(junk, keysOf([k1.key]))).ok, false);
+});
+await ok("identity keys tell a passkey account from a wallet, and codeOf picks the right format", () => {
+  assert.equal(R.idKey({ passkey: "12" }), "pk:12"); assert.equal(R.idKey({ address: "0xABC" }), "0xabc"); assert.equal(R.codeOf({ ...FIELDS, sig: SIG }).startsWith(R.PREFIX), true); assert.equal(R.codeOf(pkProfile(k1)).startsWith(R.PREFIX2), true); assert.equal(R.tagOfPk(12), "lgtie-rid-pk-12");
+});
 console.log(`\n${n} passed`);
