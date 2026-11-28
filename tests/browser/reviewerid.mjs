@@ -43,6 +43,7 @@ ok("signing without a disclosure of relationships is refused, with a plain reaso
 await a.type("#rid-dis", "Independent. No employment, financial or personal tie to either party."); await a.click("#rid-sign");
 ok("signing with the wallet gives a profile code", await until(async () => /^lgtie-reviewer1\./.test(await a.$eval("#rid-code", e => e.value).catch(() => ""))), await T(a, "#rid-m2"));
 const code = await a.$eval("#rid-code", e => e.value);
+await a.evaluate(() => { document.querySelector("#rid-chk").closest("details").open = true; });
 await a.click("#rid-chk");
 ok("a page without the code is reported as missing the proof", await until(async () => /does not show the proof/.test(await T(a, "#rid-m4"))), await T(a, "#rid-m4"));
 pageText = "<p>Hi, I am Amina. My LGtie reviewer profile: " + code + "</p>"; await a.click("#rid-chk");

@@ -82,14 +82,24 @@
     const conc = st.bizCases ? `<br>Independence: the most frequent wallet party was in <b>${Math.round(100 * st.topShare)}%</b> of the ${st.bizCases} cases that have one (${st.topCount}), across <b>${st.businesses}</b> wallet part${st.businesses === 1 ? "y" : "ies"}. A high share is a reason to ask questions, not proof of bias.` : "";
     return `<p class="small"><b>Record from the chain</b> (read live, latest 200 cases per contract): ${lines.join(" · ")}.<br>${pcs}${conc}</p>`;
   }
+  /// One reviewer as a compact tile: who, whether available, what they judge, the fee, two numbers from the chain. The rest is behind "Details".
   function listingHtml(p, st, mode, walletOnly) {
-    const spec = p.specialty ? p.specialty.split(",").map(x => x.trim()).filter(Boolean).map(x => `<span class="badge">${esc(x)}</span>`).join(" ") : "";
-    return `<div class="card dircard" data-addr="${keyOf(p)}"><p style="margin:0 0 4px;font-size:18px">${R().nameHtml(p)} <span class="badge warn">self-listed · not checked by LGtie</span></p>
-      ${spec ? `<p class="small" style="margin:4px 0">${spec}${p.fee ? ` <span class="small">Fee: <b>${esc(p.fee)}</b></span>` : ""}</p>` : p.fee ? `<p class="small">Fee: <b>${esc(p.fee)}</b></p>` : ""}
-      ${R().detailsHtml(p)}
-      <p class="small">Disclosed relationships: <b>${esc(p.disclosure)}</b> <span class="mute">(their own statement; LGtie cannot check it)</span></p>
-      <p class="small">Signed with ${p.passkey ? `passkey account <b>#${esc(p.passkey)}</b> <span class="badge">no wallet needed</span>` : `<code>${short(p.address)}</code>`} · public page ${R().link(p.url)} · <a href="#reviewer/${p.passkey ? "pk" + p.passkey : p.address}">full record</a></p>
-      ${statsHtml(st)}${mode === "pick" ? (p.passkey && walletOnly ? `<p class="small mute">A passkey reviewer cannot be named inside an agreement or card. They can be appointed once a dispute starts.</p>` : `<div class="row"><button class="btn small" data-choose="${keyOf(p)}" type="button">Choose this reviewer</button></div>`) : ""}</div>`;
+    const av = R().availability(p), avBadge = av.state === "available" ? `<span class="badge ok">available</span>` : av.state === "unavailable" ? `<span class="badge warn">not available now</span>` : av.state === "stale" ? `<span class="badge">not confirmed lately</span>` : "";
+    const specs = p.specialty ? p.specialty.split(",").map(x => x.trim()).filter(Boolean) : [], spec = specs.slice(0, 3).map(x => `<span class="badge">${esc(x)}</span>`).join(" ") + (specs.length > 3 ? ` <span class="small mute">+${specs.length - 3} more</span>` : "");
+    const arr = (p.arrangements || "").split(",").filter(Boolean).map(x => R().ARR_LABEL[x]).filter(Boolean), fee = [p.fee && esc(p.fee), arr.length && arr.join("; ")].filter(Boolean).join(" · ");
+    const chips = st === undefined ? `<span class="small mute">reading record…</span>` : st && st.named ? `<span class="chip"><b>${st.decided}</b> decided</span><span class="chip"><b>${st.named}</b> case${st.named === 1 ? "" : "s"}</span>${st.missed ? `<span class="chip warnchip"><b>${st.missed}</b> missed</span>` : ""}` : `<span class="small mute">no cases yet</span>`;
+    return `<div class="card dircard" data-addr="${keyOf(p)}">
+      <div class="dc-head"><div class="dc-name">${R().nameHtml(p)}</div><div>${avBadge}${p.passkey ? ` <span class="badge">passkey · no wallet</span>` : ""}</div></div>
+      ${spec ? `<div class="dc-specs">${spec}</div>` : ""}
+      ${fee ? `<p class="small dc-fee">Fee: <b>${fee}</b></p>` : ""}
+      <div class="dc-chips">${chips}</div>
+      <details class="dc-more"><summary class="small">Details and record</summary>
+        ${R().detailsHtml(p)}
+        <p class="small">Disclosed relationships: <b>${esc(p.disclosure)}</b> <span class="mute">(their own statement; LGtie cannot check it)</span></p>
+        <p class="small">Signed with ${p.passkey ? `passkey account <b>#${esc(p.passkey)}</b> <span class="badge">no wallet needed</span>` : `<code>${short(p.address)}</code>`} · public page ${R().link(p.url)}</p>
+        ${statsHtml(st)}</details>
+      <div class="dc-foot"><span class="small mute">self-listed · not checked by LGtie</span> <a class="small" href="#reviewer/${p.passkey ? "pk" + p.passkey : p.address}">full record</a>
+      ${mode === "pick" ? (p.passkey && walletOnly ? `<span class="small mute">Passkey reviewers can be appointed once a dispute starts, not named in an agreement.</span>` : `<button class="btn small" data-choose="${keyOf(p)}" type="button">Choose</button>`) : ""}</div></div>`;
   }
   const availRank = p => { const a = R().availability(p); return a.state === "available" ? 0 : a.state === "none" || a.state === "stale" ? 1 : 2; };
   /// Filter by what people ask for; sort by availability then experience (decided cases), never by a rating.
@@ -97,23 +107,25 @@
     return list.filter(p => (!f.text || (p.specialty + " " + p.name + " " + p.role + " " + p.regions).toLowerCase().includes(f.text.toLowerCase())) && (!f.avail || R().availability(p).state === "available") && (!f.arr || (p.arrangements || "").split(",").includes(f.arr)))
       .sort((x, y) => availRank(x) - availRank(y) || ((stats.get(keyOf(y)) || {}).decided || 0) - ((stats.get(keyOf(x)) || {}).decided || 0) || x.name.localeCompare(y.name));
   }
-  const controls = () => `<div class="card"><div class="fgrid2"><label class="field"><span>Search specialties, names, regions</span><input id="dr-q" type="text" placeholder="For example: freelance, electronics"></label>
-    <label class="field"><span>How the fee is paid</span><select id="dr-arr"><option value="">Any</option><option value="split">Split between the two sides</option><option value="sponsored">Paid by the business</option><option value="volunteer">Volunteer (free)</option></select></label></div>
-    <label class="check"><input type="checkbox" id="dr-av"> <span>Only reviewers who say they are available (confirmed in the last 30 days)</span></label></div>`;
+  const controls = () => `<div class="dirbar"><label class="field"><span>Search specialties, names, regions</span><input id="dr-q" type="text" placeholder="For example: freelance, electronics"></label>
+    <label class="field"><span>How the fee is paid</span><select id="dr-arr"><option value="">Any</option><option value="split">Split between the two sides</option><option value="sponsored">Paid by the business</option><option value="volunteer">Volunteer (free)</option></select></label>
+    <label class="check"><input type="checkbox" id="dr-av"> <span>Available now</span></label></div>`;
 
   // ---------- the page: #directory ----------
   async function page() {
-    main.innerHTML = `<h1>Find a reviewer</h1><p class="lede">A reviewer is the neutral person both sides accept to decide only the questions they answered differently. Anyone can list themselves here. <b>Nobody is checked or endorsed by LGtie.</b> You and the other side both have to accept whoever you choose, and either of you can say no.</p>
-      <div class="note"><b>Paying a reviewer.</b> A reviewer's fee is agreed and paid directly between you and them. LGtie takes no cut, never holds the money and cannot make anyone pay, so agree it first: split between the two sides, paid by the business, or free. Do not pay anyone before they confirm they will take the case.</div>
+    main.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin-bottom:0">Find a reviewer</h1><a class="btn" href="#dr-join" id="dr-top">Become a reviewer</a></div>
+      <p class="lede">The neutral person both sides accept to decide only the questions they answered differently. Anyone can list themselves. <b>Nobody is checked or endorsed by LGtie.</b></p>
+      ${controls()}<div id="dr-list"><p class="mute">Looking for listed reviewers on the public relays…</p></div>
+      <div class="note"><b>Paying a reviewer.</b> A reviewer's fee is agreed and paid directly between you and them. LGtie takes no cut, never holds the money and cannot make anyone pay, so agree it first: split between the two sides, paid by the business, or free. Do not pay anyone before they confirm they will take the case. Both sides must accept whoever is chosen, and either can say no.</div>
       <div class="card" id="dr-join"><h3 style="margin-top:0">Become a reviewer</h3><p class="small">List yourself so people can find and choose you. You write a short profile and sign it, which proves it is yours. Nothing is paid to LGtie, and nobody checks or endorses you.</p>
         <div class="row"><a class="btn" href="#reviewer/passkey">With a passkey (no wallet)</a><button class="btn ghost" id="dr-wallet" type="button">With a wallet</button><span id="dr-wmsg" class="small"></span></div></div>
-      ${controls()}<div id="dr-list"><p class="mute">Looking for listed reviewers on the public relays…</p></div>
       <p class="small mute"><a href="#reviewer">Activity record of every reviewer</a></p>`;
+    $("#dr-top").onclick = e => { e.preventDefault(); $("#dr-join").scrollIntoView({behavior: "smooth"}); };
     $("#dr-wallet").onclick = async () => { const m = $("#dr-wmsg"); try { if (!window.ethereum) { m.className = "small err"; m.textContent = "No wallet found in this browser. Use a passkey instead, or open this page in a wallet browser."; return; } const a = await window.ethereum.request({method: "eth_requestAccounts"}); if (a && a[0]) location.hash = "#reviewer/" + a[0]; } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || "The wallet did not connect."; } };
     const {list, reached} = await fetchListings(), stats = new Map();   // listings first; the chain record fills in when the cases have been read
     const f = {text: "", avail: false, arr: ""}, draw = () => {
       const shown = arrange(list, stats, f);
-      $("#dr-list").innerHTML = shown.length ? shown.map(p => listingHtml(p, stats.get(keyOf(p)), "view")).join("") : `<div class="card"><p>${list.length ? "No listed reviewer matches. Loosen the filters." : reached ? "Nobody has listed themselves yet." : "Could not reach the public relays, so listings cannot be shown right now. Try again in a moment."}</p></div>`;
+      $("#dr-list").innerHTML = shown.length ? `<p class="small mute">${shown.length} reviewer${shown.length === 1 ? "" : "s"}${shown.length !== list.length ? " of " + list.length : ""}. Sorted by availability, then by cases decided.</p><div class="dirgrid">` + shown.map(p => listingHtml(p, stats.get(keyOf(p)), "view")).join("") + "</div>" : `<div class="card"><p>${list.length ? "No listed reviewer matches. Loosen the filters." : reached ? "Nobody has listed themselves yet." : "Could not reach the public relays, so listings cannot be shown right now. Try again in a moment."}</p></div>`;
     };
     $("#dr-q").oninput = e => { f.text = e.target.value.trim(); draw(); }; $("#dr-av").onchange = e => { f.avail = e.target.checked; draw(); }; $("#dr-arr").onchange = e => { f.arr = e.target.value; draw(); }; draw();
     loadCases().then(cases => { list.forEach(p => stats.set(keyOf(p), computeStats(cases, keyOf(p)))); if ($("#dr-list")) draw(); });

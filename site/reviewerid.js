@@ -127,7 +127,7 @@
       const res = await f(profile.url, {mode: "cors", credentials: "omit", signal: ctl && ctl.signal}); if (t) clearTimeout(t);
       if (!res.ok) return {status: "unreadable", why: "The page answered with an error."};
       const text = (await res.text()).slice(0, 2000000), code = codeOf(profile);
-      return text.includes(code) || (typeof profile.sig === "string" && text.includes(profile.sig)) ? {status: "verified"} : {status: "missing", why: "The page was read, but it does not contain the signed profile."};
+      return text.includes(code) || (typeof profile.sig === "string" && text.includes(profile.sig)) ? {status: "verified"} : {status: "missing", why: "The page was read, but the code is not on it yet. This is optional: you are listed either way."};
     } catch (e) { return {status: "unreadable", why: "The browser is not allowed to read that page (most sites do not allow it), or it could not be reached."}; }
   }
 
@@ -255,14 +255,7 @@
             const text = statement({...v, address: addr}), sig = await window.ethereum.request({method: "personal_sign", params: [K.hex(K.utf8(text)), addr]});
             const profile = {...v, address: addr, sig}, r = parse(makeCode(profile)); if (!r.ok) throw new Error(r.error);
             remember(r.profile); m2.textContent = "";
-            setup.querySelector("#rid-out").innerHTML = `<div class="card"><h4>Your profile is signed</h4>
-              <p class="small"><b>1.</b> Put this code on your public page (in your bio, or a note on the page), so anyone can see that the page and the wallet belong to the same person.</p>
-              <textarea id="rid-code" readonly rows="3" style="width:100%">${esc(r.code)}</textarea>
-              <div class="row"><button class="btn small ghost" id="rid-copy" type="button">Copy the code</button></div>
-              <p class="small"><b>2.</b> Publish it so both sides can see your name next to your address.</p>
-              <div class="row"><button class="btn small" id="rid-pub" type="button">Publish my profile</button><span id="rid-m3" class="small"></span></div>
-              <p class="small"><b>3.</b> After you have put the code on your page, check it.</p>
-              <div class="row"><button class="btn small ghost" id="rid-chk" type="button">Check my public page</button><span id="rid-m4" class="small"></span></div></div>`;
+            setup.querySelector("#rid-out").innerHTML = signedHtml("rid", r.code, "address");
             const q = s => setup.querySelector(s);
             q("#rid-copy").onclick = async () => { try { await navigator.clipboard.writeText(r.code); q("#rid-copy").textContent = "Copied"; } catch (e) { q("#rid-code").select(); } };
             q("#rid-pub").onclick = async () => { q("#rid-m3").textContent = "Publishing…"; const n = await publish(r.profile).catch(() => 0); q("#rid-m3").innerHTML = n ? `<span class="ok">Published to ${n} relay${n === 1 ? "" : "s"}.</span>` : `<span class="err">No relay accepted it. Your profile is still kept on this device; try again later.</span>`; if (n) { mem.delete(addr); show(r.profile); } };
@@ -272,6 +265,14 @@
       } catch (e) { msg.innerHTML = `<span class="err">${esc(e && e.message ? e.message : String(e))}</span>`; }
     };
   }
+  // What the reviewer sees after signing: publishing is the one step that matters; proving a public page is optional and tucked away.
+  const signedHtml = (p, code, who) => `<div class="card"><h4>Your profile is signed</h4>
+    <p class="small">Publish it so you appear in the directory and both sides can see your name next to your ${who}.</p>
+    <div class="row"><button class="btn" id="${p}-pub" type="button">Publish my profile</button><span id="${p}-m3" class="small"></span></div>
+    <details style="margin-top:14px"><summary class="small"><b>Optional:</b> show that your public page is really yours</summary>
+      <p class="small">This only adds a "page verified" badge next to your name. You are listed without it. Put the code below somewhere on your public page (your bio, or a note), then press the check.</p>
+      <textarea id="${p}-code" readonly rows="3" style="width:100%">${esc(code)}</textarea>
+      <div class="row"><button class="btn small ghost" id="${p}-copy" type="button">Copy the code</button><button class="btn small ghost" id="${p}-chk" type="button">Check my public page</button><span id="${p}-m4" class="small"></span></div></details></div>`;
   /// #reviewer/passkey: a reviewer with only a passkey signs a profile (and can list themselves in the directory). No wallet needed.
   function passkeyPage() {
     const main = document.querySelector("#main"), $ = x => main.querySelector(x), P = window.TB_PASSKEYS;
@@ -306,9 +307,7 @@
           m2.textContent = "Follow your device's prompt…"; const base = {...v, passkey: String(accountId), address: ""}, sig = await window.TB_CARDS.sign({credentialId}, digestPk(base));
           const r = await parsePk(makeCodePk({...base, sig}), keysOfAccount); if (!r.ok) throw new Error(r.error);
           remember(r.profile); m2.textContent = "";
-          body.querySelector("#rpk-out").innerHTML = `<div class="card"><h4>Your profile is signed</h4><p class="small"><b>1.</b> Put this code on your public page so anyone can see the page and the passkey belong to the same person.</p><textarea readonly rows="3" style="width:100%" id="rpk-code">${esc(r.code)}</textarea><div class="row"><button class="btn small ghost" id="rpk-copy" type="button">Copy the code</button></div>
-            <p class="small"><b>2.</b> Publish it so both sides can see your name next to your account.</p><div class="row"><button class="btn small" id="rpk-pub" type="button">Publish my profile</button><span id="rpk-m3" class="small"></span></div>
-            <p class="small"><b>3.</b> After you have put the code on your page, check it.</p><div class="row"><button class="btn small ghost" id="rpk-chk" type="button">Check my public page</button><span id="rpk-m4" class="small"></span></div></div>`;
+          body.querySelector("#rpk-out").innerHTML = signedHtml("rpk", r.code, "account");
           const o = body.querySelector("#rpk-out"); o.querySelector("#rpk-copy").onclick = async e => { try { await navigator.clipboard.writeText(r.code); e.target.textContent = "Copied"; } catch (x) { o.querySelector("#rpk-code").select(); } };
           o.querySelector("#rpk-pub").onclick = async () => { const m3 = o.querySelector("#rpk-m3"); m3.textContent = "Publishing…"; const n = await publish(r.profile).catch(() => 0); m3.innerHTML = n ? `<span class="ok">Published to ${n} relay${n === 1 ? "" : "s"}.</span>` : `<span class="err">No relay accepted it. Your profile is kept on this device; try again later.</span>`; if (n) mem.delete("pk:" + accountId); };
           o.querySelector("#rpk-chk").onclick = async () => { const m4 = o.querySelector("#rpk-m4"); m4.textContent = "Reading your page…"; const c = await checkPage(r.profile); m4.innerHTML = pageBadge(c) + (c.why ? ` <span class="small mute">${esc(c.why)}</span>` : ""); };

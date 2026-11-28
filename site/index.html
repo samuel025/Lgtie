@@ -52,6 +52,11 @@ h3{font-size:22px;margin:1em 0 .35em}h4{font-size:18px;margin:1em 0 .25em}
 .link{font-size:14px}
 :focus-visible{outline:1px solid var(--ink);outline-offset:4px}
 .card{background:var(--card);border-radius:28px;padding:28px 30px;margin:16px 0}
+.dirbar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;margin:14px 0}.dirbar .field{flex:1 1 220px;margin:0}.dirbar .check{padding-bottom:12px}
+.dirgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}.dirgrid .card,.dircard{margin:0;padding:18px 20px;border-radius:22px;display:flex;flex-direction:column;gap:8px}
+.dc-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.dc-name{font-size:17px;line-height:1.25}.dc-specs{display:flex;flex-wrap:wrap;gap:4px}.dc-fee{margin:0}
+.dc-chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:13px;background:#fff;border-radius:999px;padding:3px 10px}.warnchip{background:#f6e3d9}
+.dc-more summary{cursor:pointer;color:var(--mute,#6b6560)}.dc-foot{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-top:6px}.dc-foot .btn{margin-left:auto}
 .card h3{margin-top:0}
 input[type=text],input[type=number],input[type=date],select,textarea{font:400 16px var(--sans);letter-spacing:-.011em;background:#fff;color:var(--ink);border:1px solid var(--warm);border-radius:8px;padding:10px 13px;max-width:100%;min-width:0;transition:border-color .25s var(--ease)}
 input::placeholder,textarea::placeholder{color:var(--ash)}input:focus,textarea:focus,select:focus{border-color:var(--ink);outline:0}

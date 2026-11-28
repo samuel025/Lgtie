@@ -38,7 +38,7 @@ async function newPage(account, key) {
     window.ethereum = {request: async ({method, params}) => { if (method === "eth_requestAccounts" || method === "eth_accounts") return [acct]; if (method === "eth_chainId") return "0xc4"; if (method === "personal_sign") return window.castSign(params[0]); throw new Error("unsupported " + method); }}; }, account, RELAYS);
   return p;
 }
-const T = (p, sel) => p.$eval(sel, e => e.innerText).catch(() => "");
+const T = (p, sel) => p.$eval(sel, e => { e.querySelectorAll("details.dc-more").forEach(d => { d.open = true; }); return e.innerText; }).catch(() => "");   // listing tiles keep their details folded: read them open
 const until = async (f, ms = 25000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await w(250); } return false; };
 const names = p => p.$$eval("#dr-list .dircard", cs => cs.map(c => c.innerText.split("\n")[0].replace(/\s+self-listed.*$/, "").trim()));
 

@@ -18,7 +18,7 @@ const chrome = ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromiu
 const b = await puppeteer.launch({executablePath: chrome, args: ["--no-sandbox"]}), errs = [];
 let fails = 0; const ok = (n, c, x = "") => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " " + String(x).slice(0, 500))); if (!c) fails++; };
 const w = ms => new Promise(r => setTimeout(r, ms));
-const T = (p, sel) => p.$eval(sel, e => e.innerText).catch(() => "");
+const T = (p, sel) => p.$eval(sel, e => { e.querySelectorAll("details.dc-more").forEach(d => { d.open = true; }); return e.innerText; }).catch(() => "");   // listing tiles keep their details folded: read them open
 async function until(fn, ms = 40000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await w(400); } return false; }
 async function newPage(ctx, acct, authenticator) {
   const p = await ctx.newPage(); await p.setViewport({width: 1200, height: 1600}); p.on("pageerror", e => errs.push(e.message));
