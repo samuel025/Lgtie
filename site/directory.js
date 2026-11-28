@@ -105,8 +105,11 @@
   async function page() {
     main.innerHTML = `<h1>Find a reviewer</h1><p class="lede">A reviewer is the neutral person both sides accept to decide only the questions they answered differently. Anyone can list themselves here. <b>Nobody is checked or endorsed by LGtie.</b> You and the other side both have to accept whoever you choose, and either of you can say no.</p>
       <div class="note"><b>Paying a reviewer.</b> A reviewer's fee is agreed and paid directly between you and them. LGtie takes no cut, never holds the money and cannot make anyone pay, so agree it first: split between the two sides, paid by the business, or free. Do not pay anyone before they confirm they will take the case.</div>
+      <div class="card" id="dr-join"><h3 style="margin-top:0">Become a reviewer</h3><p class="small">List yourself so people can find and choose you. You write a short profile and sign it, which proves it is yours. Nothing is paid to LGtie, and nobody checks or endorses you.</p>
+        <div class="row"><a class="btn" href="#reviewer/passkey">With a passkey (no wallet)</a><button class="btn ghost" id="dr-wallet" type="button">With a wallet</button><span id="dr-wmsg" class="small"></span></div></div>
       ${controls()}<div id="dr-list"><p class="mute">Looking for listed reviewers on the public relays…</p></div>
-      <p class="small mute">Want to be listed? <b>With a wallet:</b> open your own address at <a href="#reviewer">Reviewers</a>, choose <i>This is my address: set up my profile</i> and tick the listing box. <b>With only a passkey:</b> <a href="#reviewer/passkey">set up a profile without a wallet</a>. <a href="#reviewer">Activity record of every reviewer</a></p>`;
+      <p class="small mute"><a href="#reviewer">Activity record of every reviewer</a></p>`;
+    $("#dr-wallet").onclick = async () => { const m = $("#dr-wmsg"); try { if (!window.ethereum) { m.className = "small err"; m.textContent = "No wallet found in this browser. Use a passkey instead, or open this page in a wallet browser."; return; } const a = await window.ethereum.request({method: "eth_requestAccounts"}); if (a && a[0]) location.hash = "#reviewer/" + a[0]; } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || "The wallet did not connect."; } };
     const {list, reached} = await fetchListings(), stats = new Map();   // listings first; the chain record fills in when the cases have been read
     const f = {text: "", avail: false, arr: ""}, draw = () => {
       const shown = arrange(list, stats, f);

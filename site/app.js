@@ -280,6 +280,7 @@
       ["dev", "Skip the inbox (optional)", "Run a small script of your own that sends a notice to Slack, Discord or Zapier and can submit for you.", "https://github.com/samuel025/Lgtie/tree/main/bridge", "See the bridge"],
       ["cases", "Cases with fingerprint customers", "See the agreements and cases you opened with customers who use a passkey, and answer them.", "#pk/cases", "See passkey cases"],
       ["embed", "Put it on your website", "Add the claim check or the fingerprint sign-up with one line of code.", "embed-demo.html", "See a demo page"],
+      ["records", "Find or become a reviewer", "Choose a neutral reviewer for your agreements, or list yourself as one, with a passkey and no wallet.", "#directory", "Open the directory"],
       ["records", "Reviewer records", "See who decided cases, and who did not decide in time.", "#reviewer", "See the records"],
       ["dev", "For developers", "Re-run any published rules on the public network, or read a case's decision from another contract.", "#verify", "Verify a circuit"]
     ])}`;

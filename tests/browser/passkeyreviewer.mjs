@@ -67,6 +67,7 @@ ok("she publishes it to the relay", await until(async () => /Published to 1 rela
 
 await go(V.p, "#directory");
 ok("anyone then sees her in the directory, marked passkey, self-listed", await until(async () => /Rosa Mensah/.test(await T(V.p, "main")) && new RegExp("passkey account\\s*#" + ID).test(await T(V.p, "main")) && /self-listed/i.test(await T(V.p, "main"))), await T(V.p, "main"));
+ok("the menu links to Reviewers, and the directory has a Become a reviewer card with passkey and wallet choices", /Reviewers/.test(await T(V.p, "#nav")) && !!(await V.p.$('#dr-join a[href="#reviewer/passkey"]')) && !!(await V.p.$("#dr-wallet")), await T(V.p, "#dr-join"));
 ok("it says she needs no wallet", /no wallet needed/.test(await T(V.p, "main")));
 await go(V.p, "#reviewer/pk" + ID);
 ok("her record page shows the signed profile and the account", await until(async () => /Rosa Mensah/.test(await T(V.p, "main")) && new RegExp("signed by passkey account #" + ID).test(await T(V.p, "main"))), await T(V.p, "main"));

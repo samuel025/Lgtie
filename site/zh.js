@@ -221,6 +221,8 @@ window.TB_ZH = {
  "is a hackathon prototype for X Layer. Contracts are unaudited and hold no funds. Results show how a published policy applies to the answers given; they do not prove the answers are true.": "是为 X Layer 做的黑客松原型。合约未经审计，不持有资金。结果只说明已公布的政策如何适用于所给答案，并不证明这些答案属实。",
  "Verify a circuit": "核验电路",
  "Reviewer records": "审核人记录",
+ "Reviewers": "审核人",
+ "Become a reviewer": "成为审核人",
  "Get a passkey": "获取通行密钥",
  "For developers: verify a circuit": "开发者：核验电路",
  "A live simulation of the circuit": "电路的实时模拟",

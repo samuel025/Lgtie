@@ -466,7 +466,7 @@ html[lang^="zh"] .btn,html[lang^="zh"] input,html[lang^="zh"] select,html[lang^=
 </style></head>
 <body>
 <header><div class="bar"><a class="brand" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="7" fill="#111"/><path d="M6.5 6.5h5a5.5 5.5 0 010 11h-5z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="19.2" cy="12" r="1.5" fill="none" stroke="#fff" stroke-width="1.5"/></svg>LGtie</a>
-<nav id="nav"><a href="#about" data-k="about">How it works</a><a href="#templates" data-k="templates">Templates</a><a href="#check/warranty" data-k="check">Try a claim check</a><a href="#for-business" data-k="for-business">For businesses</a><a href="#mine" data-k="mine">My cases</a><details class="more"><summary>More</summary><div class="menu"><a href="#build" data-k="build">Build a checker</a><a href="#agree" data-k="agree">Make an agreement</a><a href="#inbox" data-k="inbox">Inbox</a><a href="#reviewer" data-k="reviewer">Reviewer records</a><a href="#pricing" data-k="pricing">Pricing</a><a href="#verify" data-k="verify">Verify a circuit</a><a href="#join" data-k="join">Get a passkey</a></div></details><a class="pill" href="#case/1">See a real case</a></nav></div></header>
+<nav id="nav"><a href="#about" data-k="about">How it works</a><a href="#templates" data-k="templates">Templates</a><a href="#check/warranty" data-k="check">Try a claim check</a><a href="#for-business" data-k="for-business">For businesses</a><a href="#directory" data-k="directory">Reviewers</a><a href="#mine" data-k="mine">My cases</a><details class="more"><summary>More</summary><div class="menu"><a href="#build" data-k="build">Build a checker</a><a href="#agree" data-k="agree">Make an agreement</a><a href="#inbox" data-k="inbox">Inbox</a><a href="#reviewer" data-k="reviewer">Reviewer records</a><a href="#reviewer/passkey" data-k="reviewer">Become a reviewer</a><a href="#pricing" data-k="pricing">Pricing</a><a href="#verify" data-k="verify">Verify a circuit</a><a href="#join" data-k="join">Get a passkey</a></div></details><a class="pill" href="#case/1">See a real case</a></nav></div></header>
 <main id="main"></main>
 <footer><div class="wrap"><div class="fcols"><div><h5>Use it</h5><a href="#check/warranty">Try a claim check</a><a href="#case/1">See a real case</a><a href="#mine">My cases</a><a href="#join">Get a passkey</a><a href="#templates">Templates</a></div><div><h5>For businesses</h5><a href="#for-business">For businesses</a><a href="#build">Build a checker</a><a href="#agree">Make an agreement</a><a href="#pk/agree">Invite a customer</a><a href="#inbox">Inbox</a><a href="embed-demo.html">Put it on your website</a></div><div><h5>Check and trust</h5><a href="#about">How it works</a><a href="#reviewer">Reviewer records</a><a href="#rules">Published rule sets</a><a href="#pricing">Pricing</a><a href="#verify">Verify a circuit</a><a href="https://github.com/samuel025/Lgtie" target="_blank" rel="noopener noreferrer">Source code and docs</a><a href="https://github.com/samuel025/Lgtie/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security notes</a></div></div><div><b style="color:#000">LGtie</b> is a hackathon prototype for X Layer. Contracts are unaudited and hold no funds. Results show how a published policy applies to the answers given; they do not prove the answers are true.</div></div></footer>
 <script>/* zh.js */
@@ -693,6 +693,8 @@ window.TB_ZH = {
  "is a hackathon prototype for X Layer. Contracts are unaudited and hold no funds. Results show how a published policy applies to the answers given; they do not prove the answers are true.": "是为 X Layer 做的黑客松原型。合约未经审计，不持有资金。结果只说明已公布的政策如何适用于所给答案，并不证明这些答案属实。",
  "Verify a circuit": "核验电路",
  "Reviewer records": "审核人记录",
+ "Reviewers": "审核人",
+ "Become a reviewer": "成为审核人",
  "Get a passkey": "获取通行密钥",
  "For developers: verify a circuit": "开发者：核验电路",
  "A live simulation of the circuit": "电路的实时模拟",
@@ -4215,8 +4217,11 @@ MY POLICY:
   async function page() {
     main.innerHTML = `<h1>Find a reviewer</h1><p class="lede">A reviewer is the neutral person both sides accept to decide only the questions they answered differently. Anyone can list themselves here. <b>Nobody is checked or endorsed by LGtie.</b> You and the other side both have to accept whoever you choose, and either of you can say no.</p>
       <div class="note"><b>Paying a reviewer.</b> A reviewer's fee is agreed and paid directly between you and them. LGtie takes no cut, never holds the money and cannot make anyone pay, so agree it first: split between the two sides, paid by the business, or free. Do not pay anyone before they confirm they will take the case.</div>
+      <div class="card" id="dr-join"><h3 style="margin-top:0">Become a reviewer</h3><p class="small">List yourself so people can find and choose you. You write a short profile and sign it, which proves it is yours. Nothing is paid to LGtie, and nobody checks or endorses you.</p>
+        <div class="row"><a class="btn" href="#reviewer/passkey">With a passkey (no wallet)</a><button class="btn ghost" id="dr-wallet" type="button">With a wallet</button><span id="dr-wmsg" class="small"></span></div></div>
       ${controls()}<div id="dr-list"><p class="mute">Looking for listed reviewers on the public relays…</p></div>
-      <p class="small mute">Want to be listed? <b>With a wallet:</b> open your own address at <a href="#reviewer">Reviewers</a>, choose <i>This is my address: set up my profile</i> and tick the listing box. <b>With only a passkey:</b> <a href="#reviewer/passkey">set up a profile without a wallet</a>. <a href="#reviewer">Activity record of every reviewer</a></p>`;
+      <p class="small mute"><a href="#reviewer">Activity record of every reviewer</a></p>`;
+    $("#dr-wallet").onclick = async () => { const m = $("#dr-wmsg"); try { if (!window.ethereum) { m.className = "small err"; m.textContent = "No wallet found in this browser. Use a passkey instead, or open this page in a wallet browser."; return; } const a = await window.ethereum.request({method: "eth_requestAccounts"}); if (a && a[0]) location.hash = "#reviewer/" + a[0]; } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || "The wallet did not connect."; } };
     const {list, reached} = await fetchListings(), stats = new Map();   // listings first; the chain record fills in when the cases have been read
     const f = {text: "", avail: false, arr: ""}, draw = () => {
       const shown = arrange(list, stats, f);
@@ -5816,6 +5821,7 @@ MY POLICY:
       ["dev", "Skip the inbox (optional)", "Run a small script of your own that sends a notice to Slack, Discord or Zapier and can submit for you.", "https://github.com/samuel025/Lgtie/tree/main/bridge", "See the bridge"],
       ["cases", "Cases with fingerprint customers", "See the agreements and cases you opened with customers who use a passkey, and answer them.", "#pk/cases", "See passkey cases"],
       ["embed", "Put it on your website", "Add the claim check or the fingerprint sign-up with one line of code.", "embed-demo.html", "See a demo page"],
+      ["records", "Find or become a reviewer", "Choose a neutral reviewer for your agreements, or list yourself as one, with a passkey and no wallet.", "#directory", "Open the directory"],
       ["records", "Reviewer records", "See who decided cases, and who did not decide in time.", "#reviewer", "See the records"],
       ["dev", "For developers", "Re-run any published rules on the public network, or read a case's decision from another contract.", "#verify", "Verify a circuit"]
     ])}`;

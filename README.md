@@ -90,7 +90,7 @@ The contract addresses and what is live are listed [below](#live-on-x-layer-chai
 - **A formal proof, not a few examples.** The compiled circuit is proved equal to the written rules for every possible set of answers (a decision-diagram check, run in the browser and on the circuit read back from X Layer). A 40-question policy takes about 0.1 seconds. [How it works and its limits](docs/VERIFICATION.md).
 - **Anyone can replay it for free.** The result is computed on-chain by the processor and re-checkable by anyone; other contracts can read a decision with `verdict(id)`.
 - **No wallet for the customer.** Passkeys, with signed approvals that cannot be altered, replayed or moved.
-- **A reviewer directory.** Reviewers list themselves with a signed profile (specialties, how they can be paid, availability with its confirmed date); anyone can find one at `#directory` and fill their address in from the deal-link page, the invite page or a case. Every listing says it is self-listed and not checked by LGtie. LGtie takes no cut and never holds a reviewer's fee, and there are no ratings: a reviewer's record is counts read from the chain, with percentages only after five different parties. [Design](docs/REVIEWER-DIRECTORY.md).
+- **A reviewer directory.** Reviewers list themselves with a signed profile (specialties, how they can be paid, availability with its confirmed date); anyone can find one at `#directory` and fill their address in from the deal-link page, the invite page or a case. **To become a reviewer**, open `#directory` and choose a passkey (no wallet, at `#reviewer/passkey`) or a wallet; either way you sign a short profile, publish it and tick the listing box. A reviewer with only a passkey can be appointed after a dispute starts, with fee terms both sides approve, and decides by signature. Every listing says it is self-listed and not checked by LGtie. LGtie takes no cut and never holds a reviewer's fee, and there are no ratings: a reviewer's record is counts read from the chain, with percentages only after five different parties. [Design](docs/REVIEWER-DIRECTORY.md).
 - **Named reviewers.** A reviewer signs a name and a public page with their wallet, checked in the browser with no server and no contract change.
 - **Rules you can trust before publishing.** An offline rule check flags judgement words, missing evidence and rules that can never fire; five ready-made templates (second-hand sale, freelance milestone, rental deposit, bug bounty, warranty) and a contract clause generator help a business start.
 - **No server, no escrow, no custody.** Nothing to breach or shut down, and no money to lose.
@@ -194,6 +194,7 @@ The contract names keep the project's earlier name, Tiebreak. There is one real 
 | Every published rule set and its version history | https://lgtie.vercel.app/#rules |
 | Prove a circuit on X Layer implements its rules | https://lgtie.vercel.app/#verify |
 | Find a reviewer, or list yourself as one | https://lgtie.vercel.app/#directory |
+| Become a reviewer with only a passkey (no wallet) | https://lgtie.vercel.app/#reviewer/passkey |
 | Make a deal link to send on WhatsApp or Telegram (try the Warranty template for a signed card) | https://lgtie.vercel.app/#deal/warranty |
 | Prices and plans | https://lgtie.vercel.app/#pricing |
 | Everything a business can do | https://lgtie.vercel.app/#for-business |
