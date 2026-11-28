@@ -1,6 +1,6 @@
 # Wave 2 contract design: passkey reviewers, appointments with fee terms, and billing that stops resetting subscribers
 
-Status: a design for review. **Nothing here is built.** It follows [REVIEWER-DIRECTORY.md](REVIEWER-DIRECTORY.md) (Wave 2) and is written against the contracts that are live today
+Status: a design for review. **A size prototype of `TiebreakCaseV8` exists** (`contracts/src/TiebreakCaseV8.sol`, marked not for deployment, with 11 tests). The billing contract, the site and the full regression suite are not built. See 3.7 for the measured size. It follows [REVIEWER-DIRECTORY.md](REVIEWER-DIRECTORY.md) (Wave 2) and is written against the contracts that are live today
 (`TiebreakCaseV7`, `AgreementRegistryV4`, `PasskeyRegistry`, `LGtieBilling`). Anything that cannot be known until a prototype is compiled is marked **to measure**.
 
 ## 1. Goals and non-goals
@@ -88,12 +88,17 @@ Signed forms use the existing `PasskeyRegistry.verifyAndBump(account, payload, s
 ### 3.6 Agreements and cards are unchanged
 `Agreement.reviewer` stays an `address`. A card that names a reviewer names a **wallet**. A passkey reviewer is therefore **appointed after the dispute starts** (the "reviewer to be agreed later" path built in V7), which is the common case for deal links anyway.
 
-### 3.7 Size: the main risk (to measure)
-`TiebreakCaseV7` is **19,794 bytes of the 24,576-byte limit** (4,782 spare). V8 adds about eight external functions and a larger record, which could use most of that.
-1. **Prototype first.** Write the V8 functions and compile before any other work, and read the size.
-2. If it fits with margin (target: under 23,500), proceed.
-3. If not, in this order: shorten revert strings; move the automatic-question evaluation (`_openFacts`, `_evidenceFacts`, `_read`) into a linked library; and as a last resort move the appointment state machine into a companion `ReviewerAppointments` contract that the case contract asks (`ready(id)`, `reviewerOf(id)`), keeping `review` and the signatures in the case contract.
-4. The decision and the measured size are recorded in this document before the release is built.
+### 3.7 Size: measured
+`TiebreakCaseV7` is 19,794 bytes of the 24,576-byte limit. The V8 prototype, with every function in 3.3, is **23,073 bytes: it fits, with 1,503 bytes spare** (under the 23,500 target set for this design; deploy size 23,539 of the 49,152 initcode limit). So the appointment state machine can live in the case contract, and the fallbacks (a linked library for the automatic-question code, or a separate appointments contract) are **not needed now**.
+The margin is thin: about 6%. Anything added later (receipts, more events, longer revert messages) must be measured, and the first thing to trim if the margin disappears is the revert strings, then the automatic-question code into a library.
+
+### 3.8 Decisions the prototype forced (they refine 3.2)
+1. **Acceptance is required only for an appointment made after the case opened** (`acceptRequired`). A reviewer fixed in the agreement, or proposed in the wallet `open()` call, decides exactly as in V7 with no acceptance step. This keeps wallet-reviewer behaviour identical and keeps the V7 suite meaningful. (The earlier text said a fixed reviewer "needs only the acceptance"; the prototype does not require it.)
+2. **`acknowledgeReviewer` is removed**, replaced by `acceptAppointment` for appointed reviewers. A fixed reviewer's `accepted` flag is set when they decide.
+3. **`declineAppointment` is only for appointed reviewers.** A reviewer named in the agreement cannot step down (nobody could replace them anyway, so the case would only expire).
+4. **Locking applies to appointed reviewers:** once they accept, nobody can re-propose, which removes the stalling trick.
+5. A reviewer is **exactly one identity** (wallet or passkey account, never both, never neither); a passkey reviewer must be an existing account that is neither side.
+6. Approvals, acceptance, decline, decision and the reviewer's written reasons are all signed by the reviewer's passkey in the signed forms, each naming the appointment `(reviewer, termsHash)`.
 
 ## 4. The billing contract: `LGtieBilling` (next instance, with a delayed allow-list)
 
@@ -141,7 +146,7 @@ Subscribers re-subscribe **once more**, on this contract. It is the last time: l
 **Browser** (on a fork, as `v8.mjs` does): a passkey-only reviewer is appointed with fee terms, both sides approve, the reviewer accepts and decides, and the case finalises with nobody holding a wallet except whoever submits.
 
 ## 8. Open questions
-1. **Size** (3.7): does the prototype fit, or does the appointment state machine need its own contract?
+1. ~~Size~~ **Answered:** it fits (3.7), with a thin margin to watch.
 2. **Who owns the billing owner key** and when does it move to a multisig (4.2)?
 3. Should a **volunteer** reviewer still have to accept explicitly? The design says yes (one rule for everyone).
 4. Should the declined/accepted counts shown in the directory be computed from the new events only, with older cases excluded, or mixed with the inferred figures for older cases? (The design leaves older cases as they are, and labels the difference.)
