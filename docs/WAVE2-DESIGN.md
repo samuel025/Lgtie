@@ -12,7 +12,7 @@ Status: a design for review. **A size prototype of `TiebreakCaseV8` exists** (`c
 4. Nothing already deployed changes. Existing agreements, cards and cases keep working and stay readable.
 
 **Non-goals**
-- Escrow or any custody of a reviewer's fee. LGtie records the terms and the reviewer's confirmation; it does not move or enforce payment.
+- Escrow or any custody of a reviewer's fee **in this release**. LGtie records the terms and the reviewer's confirmation; it does not move or enforce payment. Escrow is designed separately as an **optional** later step: [ESCROW-DESIGN.md](ESCROW-DESIGN.md).
 - On-chain payment receipts. The appointment record **reserves room** for one (a `bytes32 receiptRef`) so it can be added later without a new contract.
 - Ratings or feedback (Wave 3).
 - A reviewer **named in advance** inside an agreement or card as a passkey. See 3.6: agreements keep their reviewer as a wallet address, so passkey reviewers are appointed after a dispute starts. (Changing the agreement struct would force yet another registry migration.)

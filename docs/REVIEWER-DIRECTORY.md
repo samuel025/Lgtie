@@ -68,7 +68,7 @@ Every new case contract currently needs a new billing contract, so subscribers r
 Per-charge caps and the treasury rules stay as they are. The delay reduces the risk of a compromised owner; it does not remove it, so the proposal, activation and emergency steps are documented. This is the **last time** subscribers re-subscribe.
 
 ### Out of scope for V8
-Escrow (LGtie would hold funds). On-chain payment receipts are optional and can be added later without delaying the release, provided the appointment record leaves room.
+Escrow in this release. An **optional** escrow, held by a contract with no owner and no fee rather than by LGtie, is designed separately in [ESCROW-DESIGN.md](ESCROW-DESIGN.md). On-chain payment receipts are optional and can be added later without delaying the release, provided the appointment record leaves room.
 
 ## Wave 3: process feedback, after real cases exist
 After a decision each party answers independently, signed by their passkey or wallet and tied to that case (checked in the browser against the chain, so no server and no fee):
