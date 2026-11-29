@@ -1,7 +1,17 @@
 # Optional escrowed reviewer fees (Wave 2.5): design
 
-Status: a design for review. **Nothing here is built.** It comes after the appointment release in [WAVE2-DESIGN.md](WAVE2-DESIGN.md) and is **optional**: the other ways of paying a reviewer
-(direct payment, volunteering) stay exactly as they are. Escrow is a choice a reviewer and the two sides make for one appointment.
+Status: **built and tested, not deployed.** `contracts/src/ReviewerEscrow.sol` (9,935 bytes), 18 contract tests (`contracts/test/ReviewerEscrow.t.sol`), `scripts/deploy-escrow.sh` (preflight is read-only against mainnet; deploy is one transaction), the site page `#escrow/<case>` (`site/escrow.js`), and an end-to-end browser test on a fork (`tests/browser/escrow.mjs`, 73 checks). It is **optional**: the other ways of paying a reviewer (direct payment, volunteering) stay exactly as they are. **It is unaudited and would hold other people's money; section 7 still applies before anyone else uses it.**
+
+### What changed from the design below, and why
+`TiebreakCaseV8` is already deployed and has no owner, so it cannot gain the `payout` field or `appointmentView` from section 5. The escrow therefore reads only what V8 already exposes, which turns out to be enough:
+- **Bound to one case contract**, fixed at deployment (the live `TiebreakCaseV8`), instead of trusting any contract that billing lists as Active. V8 itself has no owner, so this is simpler and removes a dependency.
+- **"Decided by the reviewer"** = status Final **with at least one disputed question**: in V8 the only way such a case becomes Final is the reviewer's decision. Final with nothing disputed = the sides agreed (refund). Expired = refund.
+- **The appointment** = the reviewer and terms fingerprint recorded on the case. After acceptance they cannot change, so any difference means the appointment changed (refund, at once).
+- **The payout address** lives in the escrow: a wallet reviewer's default is their wallet (they can change it); a passkey reviewer **signs** it (`setPayoutSigned`, checked by `PasskeyRegistry` and bound to this escrow contract), and anyone submits it. It can be set any time before the fee is sent.
+- **Withdrawing** is allowed only while the case is still waiting for answers and the reviewer has not accepted. Once a dispute is waiting for review, or the reviewer accepted, the money stays until the case ends, so nobody can pull it just before a decision.
+- **A volunteer** reviewer (accepted with "no fee") means the escrow refunds; a new escrow cannot be made for them.
+- Settlement only records the outcome; `payReviewer` and `refund` send the money (pull payments, one recipient cannot block another), guarded against reentrancy, and a token that delivers less than asked is refused.
+- **One thing a reviewer must check:** an escrow made before the dispute (case still waiting for answers) can be withdrawn until they accept. The reviewer's screen tells them to check it is fully funded before accepting; once they accept it is locked.
 
 ## 1. What it is, and what it is not
 A small, separate contract, `ReviewerEscrow`, that holds a reviewer's fee in a stablecoin **by rule, not by anyone's decision**:

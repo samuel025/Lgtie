@@ -13,12 +13,12 @@ import {MockUSD} from "./MockUSD.sol";
 import {Party} from "../src/Party.sol";
 
 /// PROTOTYPE tests for TiebreakCaseV8 (docs/WAVE2-DESIGN.md): the appointment, with a passkey-only reviewer. Runs on a fork of X Layer for the real P-256 check.
-contract AppointmentV8Test is V9Base {
+abstract contract AppointmentV8Base is V9Base {
     TiebreakCaseV8 c8; bytes32 constant HA = keccak256("ada-handle"); bytes32 constant HB = keccak256("bola-handle");
     uint256 acctA; uint256 acctB; uint256 rv; bytes32 constant TERMS = keccak256("fee: 20 USDT, split"); bytes32 constant TERMS2 = keccak256("fee: 10 USDT, business pays");
     uint256 aid; uint256 id;
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         LGtieBilling b = new LGtieBilling(IERC20Min(address(new MockUSD())), makeAddr("treasury"), 0, LGtieBilling.Plan(0, 0, 0), LGtieBilling.Plan(0, 0, 0));
         c8 = new TiebreakCaseV8(reg, AgreementRegistryV2(address(ag)), pk, address(proc), b, new FactSpecRegistry(reg)); b.setCases(address(c8));
@@ -57,6 +57,9 @@ contract AppointmentV8Test is V9Base {
         PasskeyRegistry.SigAuth memory s = _sig(EVE, RP, 0, rv, address(c8), keccak256(abi.encode("REVIEW", cid, _pk(rv), c8.get(cid).termsHash, a))); vm.prank(relayer); c8.reviewSigned(cid, a, s);
     }
 
+}
+
+contract AppointmentV8Test is AppointmentV8Base {
     function test_a_passkey_only_reviewer_is_appointed_accepts_and_decides() public {
         id = _disputed(); Party memory r = _pk(rv);
         _propose(id, true, r, TERMS); assertTrue(c8.get(id).filerOkReviewer); assertFalse(c8.get(id).deciderOkReviewer); assertEq(c8.get(id).reviewer.passkey, rv); assertEq(c8.get(id).termsHash, TERMS);

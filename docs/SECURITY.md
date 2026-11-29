@@ -197,3 +197,11 @@ Known limits, stated plainly:
 - **Costs move to dispute time.** Whoever records the card and opens the case pays the network fees and the case fee (unless covered by a subscription). A reviewer needs a wallet, so someone must find one both sides accept.
 - **Whoever submits chooses the timing, not the content.**
 - Subscriptions bought on earlier billing contracts do not carry over.
+
+## Optional reviewer fee escrow (ReviewerEscrow; built, not deployed)
+- **It holds money**, unlike every other LGtie contract. It is unaudited. Before anyone other than the project uses it: an independent audit, legal advice on holding funds for others, and a small real run with the project's own wallets (docs/ESCROW-DESIGN.md, section 7).
+- **No owner, admin, fee, pause or upgrade.** The case contract, passkey registry, token and per-escrow cap (100 USDT by default) are fixed at deployment. There is no function that sends money anywhere except: the reviewer's payout address after the reviewer decided (`payReviewer`), a funder's own share after a refund outcome (`refund`), and a funder's own share before anything depends on it (`withdraw`).
+- **What it trusts:** only the public state of the deployed `TiebreakCaseV8` (which has no owner). "Decided by the reviewer" is read as Final with a disputed question, which V8 can only reach through the reviewer's decision.
+- **Passkey payout:** the signature is checked by `PasskeyRegistry`, includes a per-account nonce, expires, and is bound to the escrow contract's address, so it cannot be replayed elsewhere.
+- **Tested:** every settlement outcome, funding limits, the withdrawal lock, payout by passkey (wrong key and wrong address refused), a token that returns nothing, a token that delivers less, a reentrant token, a frozen recipient that does not block others, and that the balance always equals what is owed after every step.
+- **Known limit:** an escrow funded before the dispute can be withdrawn until the reviewer accepts; reviewers are told to check it is fully funded before accepting.
