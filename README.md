@@ -93,7 +93,7 @@ The contract addresses and what is live are listed [below](#live-on-x-layer-chai
 - **A reviewer directory.** Reviewers list themselves with a signed profile (specialties, how they can be paid, availability with its confirmed date); anyone can find one at `#directory` and fill their address in from the deal-link page, the invite page or a case. **To become a reviewer**, open `#directory` and choose a passkey (no wallet, at `#reviewer/passkey`) or a wallet; either way you sign a short profile, publish it and tick the listing box. A reviewer with only a passkey can be appointed after a dispute starts, with fee terms both sides approve, and decides by signature. Every listing says it is self-listed and not checked by LGtie. LGtie takes no cut and never holds a reviewer's fee, and there are no ratings: a reviewer's record is counts read from the chain, with percentages only after five different parties. [Design](docs/REVIEWER-DIRECTORY.md).
 - **Named reviewers.** A reviewer signs a name and a public page with their wallet, checked in the browser with no server and no contract change.
 - **Rules you can trust before publishing.** An offline rule check flags judgement words, missing evidence and rules that can never fire; five ready-made templates (second-hand sale, freelance milestone, rental deposit, bug bounty, warranty) and a contract clause generator help a business start.
-- **No server and no custody by LGtie.** Nothing to breach or shut down. A reviewer's fee is paid directly, or, if the people choose, held by an **optional escrow contract** (`ReviewerEscrow`, built and tested, not yet deployed, unaudited) that has no owner and takes nothing: it pays the reviewer only if they decide the case and refunds everyone otherwise. [Design](docs/ESCROW-DESIGN.md).
+- **No server and no custody by LGtie.** Nothing to breach or shut down. A reviewer's fee is paid directly, or, if the people choose, held by an **optional escrow contract** (`ReviewerEscrow` at `0xec7D…F16D`, deployed, beta and unaudited) that has no owner and takes nothing: it pays the reviewer only if they decide the case and refunds everyone otherwise. [Design](docs/ESCROW-DESIGN.md).
 
 Other entries also compile rules to TapeOut circuits; we do not claim to be first at that. What we have not seen elsewhere is the dispute process built around the rules.
 
@@ -167,6 +167,7 @@ LGtie holds no money and takes no cut of any dispute. It earns from using the sy
 | `AgreementRegistryV4` | `0x2Fc18c3E2adAFEF0659Ac8A693b245d50c0E4A7F` (agreements; a passkey can propose; agreement cards are recorded here) |
 | `TiebreakCaseV8` | `0xf13093e47C9b4E58d09540DcF29E7d71194fD881` (cases; a reviewer can be a passkey account, agreed up front or appointed after a dispute starts, with fee terms both sides approve) |
 | `LGtieBillingV2` | `0x2DA82F79CAF744E2B7b264BD921Fa2F07bf0aEe5` (pays USD₮0 `0x779D…3736` straight to the treasury `0x0aE1…8fD5`; holds nothing; charges only from case contracts activated through a seven-day public delay; linked to `TiebreakCaseV8`) |
+| `ReviewerEscrow` | `0xec7D7EC8F447C33538e8841e82BE6daA551EF16D` (optional, beta, unaudited: holds a reviewer's fee until the case ends; no owner, no fee, 100 USDT cap per escrow; bound to `TiebreakCaseV8`) |
 
 **Earlier versions** (superseded; their agreements and cases stay readable on the site)
 
