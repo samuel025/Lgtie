@@ -134,12 +134,11 @@ const RID = Number(read(PKA, "count()(uint256)")); ok("his passkey is an account
 await go(A.p, "#mine"); await click(A.p, "#find");
 ok("her case offers the appointment form with who-pays choices and the directory", await until(async () => !!(await A.p.$('#cs [data-ap="propose"]')) && !!(await A.p.$("#cs [data-dirpick]")) && /who pays the reviewer/i.test(await T(A.p, "#cs"))), await T(A.p, "#cs"));
 await A.p.$eval("#ap-rv-1", (e, v) => { e.value = v; }, "#" + RID); await A.p.select("#cs .ap-arr", "sponsored"); await A.p.$eval("#cs .ap-amt", e => { e.value = "20 USDT"; }); await A.p.$eval("#cs .ap-how", e => { e.value = "USDT to his wallet"; });
-ok("with the escrow switched on, the form offers to hold the fee in escrow", !!(await A.p.$("#cs .ap-esc")));
-await A.p.$eval("#cs .ap-esc", e => e.click());
+ok("Amina is the customer, so her form does not offer the escrow (the business pays it)", !(await A.p.$("#cs .ap-esc")));
 await click(A.p, '#cs [data-ap="propose"]');
 ok("she signs the proposal and gets the fee terms text to send", await until(async () => !!(await A.p.$("#cs .rv-out #cplink")) && !!(await A.p.$("#cs .rv-out textarea"))), await T(A.p, "#cs .rv-out"));
 const terms = await A.p.$eval("#cs .rv-out textarea", e => e.value);
-ok("the terms say who the reviewer is, who pays, the amount, and that LGtie holds nothing", new RegExp("Reviewer: passkey account #" + RID).test(terms) && /paid by the business \(20 USDT\)/.test(terms) && new RegExp("held in the reviewer fee escrow " + ESC).test(terms) && /paid to the reviewer only if they decide it/.test(terms), terms);
+ok("the terms say who the reviewer is, who pays, the amount, and that LGtie holds nothing", new RegExp("Reviewer: passkey account #" + RID).test(terms) && /paid by the business \(20 USDT\)/.test(terms) && /LGtie does not hold it and cannot enforce it/.test(terms), terms);
 await submit(await A.p.$eval("#cs .rv-out #cplink", e => e.dataset.link));
 const a1 = await words(CASES, "get(uint256)", 1);
 ok("on-chain: the reviewer is the passkey account, the terms fingerprint is recorded, and only Amina has approved", a1(6) === BigInt(RID) && a1(5) === 0n && a1(27) !== 0n && a1(22) === 1n && a1(23) === 0n && a1(26) === 1n, [a1(5), a1(6), a1(22), a1(23), a1(26)].join(","));
@@ -147,6 +146,7 @@ ok("on-chain: the reviewer is the passkey account, the terms fingerprint is reco
 // ---- 10. Samuel must see the exact terms before approving
 await go(S.p, "#mine"); await click(S.p, "#find");
 ok("Samuel is told the other side proposed that reviewer, with the fingerprint and a place to paste the terms", await until(async () => /proposed\s+passkey account #/.test(await T(S.p, "#cs")) && !!(await S.p.$('#cs [data-ap="approve"]'))), await T(S.p, "#cs"));
+ok("Samuel sent the deal (the business), so his appointment form does offer the escrow", !!(await S.p.$("#cs .ap-esc")));
 await click(S.p, '#cs [data-ap="approve"]');
 ok("approving without the terms is refused", await until(async () => /Paste the exact terms text first/.test(await T(S.p, "#cs .rv-out"))), await T(S.p, "#cs .rv-out"));
 await S.p.$eval("#cs .ap-paste", e => { e.value = "LGtie reviewer appointment\nFee: free"; e.dispatchEvent(new Event("input")); });
@@ -262,7 +262,9 @@ await go(S.p, "#mine"); await click(S.p, "#find"); await until(async () => !!(aw
 await answers(S.p, 4); await click(S.p, '#cs [data-act="answer"]'); await until(async () => !!(await S.p.$("#cs .act #cplink"))); await submit(await S.p.$eval("#cs .act #cplink", e => e.dataset.link));
 ok("they disagree, so it waits for the named reviewer", (await words(CASES, "get(uint256)", 2))(32) === 1n);
 await go(A.p, "#mine"); await click(A.p, "#find");
-ok("her case card offers the escrow for the reviewer named in the agreement", await until(async () => /named in your agreement/.test(await T(A.p, "#cs")) && !!(await A.p.$('#cs a[href="#escrow/2"]'))), await T(A.p, "#cs"));
+ok("the customer's case card says the business pays the reviewer, and offers no escrow", await until(async () => /You pay the reviewer nothing/.test(await T(A.p, "#cs"))) && !(await A.p.$('#cs a[href="#escrow/2"]')), await T(A.p, "#cs"));
+await go(S.p, "#mine"); await click(S.p, "#find");
+ok("the business's case card offers the escrow for the reviewer named in the agreement", await until(async () => /named in your agreement/.test(await T(S.p, "#cs")) && !!(await S.p.$('#cs a[href="#escrow/2"]'))), await T(S.p, "#cs"));
 const ew3 = await wallet("#escrow/2");
 await until(async () => !!(await ew3.$("#es-new"))); await ew3.$eval("#es-new", e => { e.value = "5"; }); await click(ew3, "#es-create");
 await until(async () => !!(await ew3.$(".escard"))); await w(1000);

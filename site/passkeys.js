@@ -337,19 +337,21 @@
   const termsCard = (h, text) => `<p class="small mute">Terms fingerprint <code>${esc(h.slice(0, 14))}…</code>${text ? "" : " (the text is not on this phone yet)"}</p>${text ? `<pre class="small" style="white-space:pre-wrap;margin:6px 0">${esc(text)}</pre>` : ""}`;
 
   /// A case whose agreement named the reviewer: the reviewer cannot change, so there is nothing to appoint, but the fee still has to be paid somehow.
-  function feeBox(div, c) {
-    const box = div.querySelector(".rvbox"), link = window.TB_ESCROW && window.TB_ESCROW.namedOk() ? window.TB_ESCROW.linkFor(c.id, V4().cases) : ""; if (!box) return;
+  /// `isBusiness`: this account proposed the agreement (the business, or whoever sent the deal link). Only they see the escrow: the customer never pays the reviewer.
+  function feeBox(div, c, isBusiness) {
+    const box = div.querySelector(".rvbox"), link = isBusiness && window.TB_ESCROW && window.TB_ESCROW.namedOk() ? window.TB_ESCROW.linkFor(c.id, V4().cases) : ""; if (!box) return;
+    if (!isBusiness) { box.innerHTML = `<div class="note"><b>Reviewer:</b> ${esc(whoIs(partyOf(c)))}, named in your agreement. If they charge a fee, the business pays it. You pay the reviewer nothing.</div>`; return; }
     box.innerHTML = `<div class="note"><b>Reviewer:</b> ${esc(whoIs(partyOf(c)))}, named in your agreement. If they charge a fee, the business pays it${link ? `, either directly or through an escrow that pays the reviewer only if they decide (and returns it to the business otherwise)` : " directly"}.</div>${link ? `<div class="row"><a class="btn small ghost" href="#escrow/${c.id}">Hold the reviewer's fee in escrow (optional)</a></div>` : ""}`;
   }
   /// The sides' view of the appointment: propose a reviewer with fee terms, approve exactly the reviewer and terms proposed, see where it stands.
-  function appointmentBox(div, c, accountId, credentialId, asFiler) {
+  function appointmentBox(div, c, accountId, credentialId, asFiler, isBusiness) {
     const box = div.querySelector(".rvbox"); if (!box) return;
     const has = hasReviewer(c), r = partyOf(c), myOk = asFiler ? c.filerOk : c.deciderOk, otherOk = asFiler ? c.deciderOk : c.filerOk, both = has && myOk && otherOk, locked = c.accepted && c.acceptRequired, termsKnown = c.termsHash !== ZERO32;
     const inId = "ap-rv-" + c.id, form = () => `<details${has ? "" : " open"}><summary class="small"><b>${has ? "Propose someone else or different terms" : "Propose a reviewer"}</b></summary>
       ${window.TB_DIRECTORY ? window.TB_DIRECTORY.reviewerField(inId, {label: "The reviewer"}) : `<label class="field"><span>The reviewer: an address (0x…) or an account number</span><input id="${inId}" type="text" autocomplete="off" placeholder="0x… or 12"></label>`}
       <div class="fgrid2"><label class="field"><span>Who pays the reviewer</span><select class="ap-arr"><option value="split">Split between the two sides</option><option value="sponsored">Paid by the business</option><option value="volunteer">Volunteer: no fee</option></select></label><label class="field"><span>Amount (optional)</span><input class="ap-amt" type="text" maxlength="40" placeholder="For example: 20 USDT"></label></div>
       <label class="field"><span>How it is paid (optional)</span><input class="ap-how" type="text" maxlength="80" placeholder="For example: USDT to their wallet, or bank transfer"></label>
-      ${CFG.escrow && CFG.escrow.address ? `<label class="check"><input type="checkbox" class="ap-esc"> <span><b>Hold the fee in escrow</b> (optional, beta). The business puts the fee in; a contract with no owner keeps it until the case ends. The reviewer is paid only if they decide, otherwise the business gets it back. Set it up after proposing.</span></label>` : ""}
+      ${isBusiness && CFG.escrow && CFG.escrow.address ? `<label class="check"><input type="checkbox" class="ap-esc"> <span><b>Hold the fee in escrow</b> (optional, beta). The business puts the fee in; a contract with no owner keeps it until the case ends. The reviewer is paid only if they decide, otherwise the business gets it back. Set it up after proposing.</span></label>` : ""}
       <div class="row"><button class="btn small ghost" data-ap="propose" type="button">Propose and sign</button></div></details>`;
     const status = both ? (c.accepted ? `<b>Agreed:</b> ${esc(whoIs(r))} accepted the appointment and can decide.` : `<b>Both sides approved ${esc(whoIs(r))}.</b> Waiting for them to accept (they confirm payment, or that they volunteer).`)
       : !has ? "No reviewer yet. If you and the other side answer any question differently, you must agree on a neutral person to decide it. The reviewer can use a passkey and does not need a wallet."
@@ -434,7 +436,7 @@
       const note = packBox(V4().cases, enc("attachEvidenceSigned", ["uint256", "bool", "uint8", "bytes32", "string", K.SIGAUTH], [c.id, mySide, e.question, e.hash, e.note, s]), "Evidence for case #" + c.id + ": " + e.note, mySide ? c.decider.wallet : c.filer.wallet);
       ebox.querySelector("#evout").insertAdjacentHTML("beforebegin", note); const cp = ebox.querySelector("#cplink"); if (cp) cp.onclick = ev => copy(cp.dataset.link, ev.target);
     }); };
-    if (c.status < 2 && canProposeSigned()) readAgreement(c.agreementId).then(ag => { if (isZero(ag.reviewer)) { if (c.v8) appointmentBox(div, c, accountId, credentialId, asFiler); else reviewerBox(div, c, accountId, credentialId, asFiler); } else if (c.v8) feeBox(div, c); }).catch(() => {});
+    if (c.status < 2 && canProposeSigned()) readAgreement(c.agreementId).then(ag => { if (isZero(ag.reviewer)) { if (c.v8) appointmentBox(div, c, accountId, credentialId, asFiler, ag.proposer.passkey === BigInt(accountId)); else reviewerBox(div, c, accountId, credentialId, asFiler); } else if (c.v8) feeBox(div, c, ag.proposer.passkey === BigInt(accountId)); }).catch(() => {});
     const box = div.querySelector(".act"), answers = Array(nQ).fill(null), btn = div.querySelector('[data-act="answer"]'), qs = div.querySelector(".qs");
     if (qs) { P.questions.forEach((q, i) => { const d = document.createElement("div"); d.className = "q"; if (AQ.all[i]) { answers[i] = false; d.innerHTML = `<div class="t">${i + 1}. ${esc(q.text)}</div><p class="small mute">Answered by the chain, not by you.</p>`; qs.appendChild(d); return; } d.innerHTML = `<div class="t">${i + 1}. ${esc(q.text)}</div>${q.hint ? `<div class="h">Evidence: ${esc(q.hint)}</div>` : ""}<div class="yn"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div>`;
         d.querySelectorAll("button").forEach(b => b.onclick = () => { answers[i] = b.dataset.v === "1"; d.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String((x.dataset.v === "1") === answers[i]))); btn.disabled = answers.some(x => x === null); }); qs.appendChild(d); }); }
