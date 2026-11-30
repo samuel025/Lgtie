@@ -20,7 +20,8 @@ interface IERC20Escrow {
 /// @dev    Bound to ONE case contract (TiebreakCaseV8, which has no owner either), fixed at deployment, and it reads only that contract's public state:
 ///         - "decided by the reviewer" = status Final with at least one disputed question: the only way such a case becomes Final is the reviewer's decision;
 ///         - "closed without a reviewer" = status Final with no disputed question; "expired" = status Expired;
-///         - "the appointment" = the reviewer and the fee-terms fingerprint recorded on the case. After the reviewer accepts they cannot change, so any
+///         - "the appointment" = the reviewer and the fee-terms fingerprint recorded on the case (zero for a reviewer named in the agreement, who can never be
+///           replaced). After the reviewer accepts they cannot change, so any
 ///           difference from what the escrow was bound to means the appointment changed.
 ///         Money is PULLED: settlement only records the outcome; `payReviewer` and `refund` send it, so one recipient cannot block another.
 contract ReviewerEscrow {
@@ -62,13 +63,14 @@ contract ReviewerEscrow {
     }
 
     // ---------- create and fund ----------
-    /// @notice Anyone may create an escrow for a case's CURRENT appointment (a reviewer must be proposed, with fee terms). The case must still be open.
+    /// @notice Anyone may create an escrow for a case's CURRENT reviewer. The case must still be open. The escrow binds to the reviewer and the fee-terms
+    ///         fingerprint recorded on the case. A reviewer named in the agreement has no fee terms on-chain (the fingerprint is zero) and can never be
+    ///         replaced (V8 refuses new proposals for such a case), so the binding is just as stable; the escrow's own amount is then the fee everyone sees.
     function create(uint256 caseId, uint256 amount) external returns (uint256 id) {
         require(amount > 0 && amount <= cap, "amount must be above zero and within the cap");
         TiebreakCaseV8.Case memory c = cases.get(caseId);
         require(c.status == TiebreakCaseV8.Status.Open || c.status == TiebreakCaseV8.Status.AwaitingReview, "case is closed");
         require(c.reviewer.wallet != address(0) || c.reviewer.passkey != 0, "no reviewer proposed");
-        require(c.termsHash != bytes32(0), "no fee terms recorded");
         require(!(c.accepted && c.volunteer), "the reviewer volunteered: there is no fee");
         id = escrows.length;
         escrows.push(Escrow(caseId, c.reviewer, c.termsHash, amount, 0, c.reviewer.wallet, State.Open, false));

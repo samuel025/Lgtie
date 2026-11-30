@@ -310,6 +310,11 @@
   const partyTuple = r => [r.wallet, r.passkey];
   const termsCard = (h, text) => `<p class="small mute">Terms fingerprint <code>${esc(h.slice(0, 14))}…</code>${text ? "" : " (the text is not on this phone yet)"}</p>${text ? `<pre class="small" style="white-space:pre-wrap;margin:6px 0">${esc(text)}</pre>` : ""}`;
 
+  /// A case whose agreement named the reviewer: the reviewer cannot change, so there is nothing to appoint, but the fee still has to be paid somehow.
+  function feeBox(div, c) {
+    const box = div.querySelector(".rvbox"), link = window.TB_ESCROW && window.TB_ESCROW.namedOk() ? window.TB_ESCROW.linkFor(c.id, V4().cases) : ""; if (!box) return;
+    box.innerHTML = `<div class="note"><b>Reviewer:</b> ${esc(whoIs(partyOf(c)))}, named in your agreement. If they charge a fee, pay it directly${link ? `, or hold it in escrow so it is paid only if they decide and refunded otherwise` : ""}.</div>${link ? `<div class="row"><a class="btn small ghost" href="#escrow/${c.id}">Hold the reviewer's fee in escrow (optional)</a></div>` : ""}`;
+  }
   /// The sides' view of the appointment: propose a reviewer with fee terms, approve exactly the reviewer and terms proposed, see where it stands.
   function appointmentBox(div, c, accountId, credentialId, asFiler) {
     const box = div.querySelector(".rvbox"); if (!box) return;
@@ -401,7 +406,7 @@
       const note = packBox(V4().cases, enc("attachEvidenceSigned", ["uint256", "bool", "uint8", "bytes32", "string", K.SIGAUTH], [c.id, mySide, e.question, e.hash, e.note, s]), "Evidence for case #" + c.id + ": " + e.note, mySide ? c.decider.wallet : c.filer.wallet);
       ebox.querySelector("#evout").insertAdjacentHTML("beforebegin", note); const cp = ebox.querySelector("#cplink"); if (cp) cp.onclick = ev => copy(cp.dataset.link, ev.target);
     }); };
-    if (c.status < 2 && canProposeSigned()) readAgreement(c.agreementId).then(ag => { if (isZero(ag.reviewer)) { if (c.v8) appointmentBox(div, c, accountId, credentialId, asFiler); else reviewerBox(div, c, accountId, credentialId, asFiler); } }).catch(() => {});
+    if (c.status < 2 && canProposeSigned()) readAgreement(c.agreementId).then(ag => { if (isZero(ag.reviewer)) { if (c.v8) appointmentBox(div, c, accountId, credentialId, asFiler); else reviewerBox(div, c, accountId, credentialId, asFiler); } else if (c.v8) feeBox(div, c); }).catch(() => {});
     const box = div.querySelector(".act"), answers = Array(nQ).fill(null), btn = div.querySelector('[data-act="answer"]'), qs = div.querySelector(".qs");
     if (qs) { P.questions.forEach((q, i) => { const d = document.createElement("div"); d.className = "q"; if (AQ.all[i]) { answers[i] = false; d.innerHTML = `<div class="t">${i + 1}. ${esc(q.text)}</div><p class="small mute">Answered by the chain, not by you.</p>`; qs.appendChild(d); return; } d.innerHTML = `<div class="t">${i + 1}. ${esc(q.text)}</div>${q.hint ? `<div class="h">Evidence: ${esc(q.hint)}</div>` : ""}<div class="yn"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div>`;
         d.querySelectorAll("button").forEach(b => b.onclick = () => { answers[i] = b.dataset.v === "1"; d.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String((x.dataset.v === "1") === answers[i]))); btn.disabled = answers.some(x => x === null); }); qs.appendChild(d); }); }
@@ -627,7 +632,7 @@
     if ($("#shownames")) $("#shownames").onclick = () => { namesFor2 = Number(id); pkCase(id); };
     if ($("#fchk") && window.TB_CASES && window.TB_CASES.mountFileCheck) window.TB_CASES.mountFileCheck($("#fchk"), ev, q => q === 255 ? "the whole case" : "question " + (q + 1));
     const wal = $("#wal"), msg = $("#cmsg"), act = (fn, rerender) => async () => { try { await needWallet(); msg.className = "small mute"; msg.textContent = rerender === false ? "" : "Confirm in your wallet…"; await fn(); if (rerender !== false) await pkCase(id); } catch (e) { msg.className = "small err"; msg.textContent = (e && e.message) || String(e); } };
-    wal.innerHTML = `<h3>Actions for a wallet</h3><p class="small mute">If you are the business, the reviewer or anyone closing an expired case, connect your wallet. A customer with a passkey acts at <a href="#mine">My cases</a>.</p><div class="row" id="wacts"></div><div id="ans"></div>`;
+    wal.innerHTML = `<h3>Actions for a wallet</h3><p class="small mute">If you are the business, the reviewer or anyone closing an expired case, connect your wallet. A customer with a passkey acts at <a href="#mine">My cases</a>.</p><div class="row" id="wacts"></div><div id="ans"></div>${live && hasReviewer(c) && window.TB_ESCROW && window.TB_ESCROW.linkFor(id, V4().cases) && (c.termsHash !== ZERO32 || window.TB_ESCROW.namedOk()) ? `<p class="small">Paying the reviewer's fee? ${window.TB_ESCROW.linkFor(id, V4().cases)}: it is paid only if they decide, and refunded otherwise.</p>` : ""}`;
     const wacts = $("#wacts"), btn = (label, cls, fn, rerender) => { const b = document.createElement("button"); b.className = "btn small " + cls; b.type = "button"; b.textContent = label; b.onclick = act(fn, rerender); wacts.appendChild(b); };
     if (live) btn("Answer the questions", "ghost", async () => { $("#ans").innerHTML = answerForm(P, undefined, undefined, autoOf(c, nQ).all); bindAnswer(c, P, id); }, false);
     if (c.status === 1) btn("Decide as the reviewer", "ghost", async () => { if (!blind && RV.isReviewer(W().account(), cc) && namesFor2 !== Number(id)) { await pkCase(id, {review: true}); return; } $("#ans").innerHTML = answerForm(P, dis, window.TB_REVIEW.fields()); window.TB_REVIEW.bind($("#ans")); bindReview(P, dis, id, ev, c); }, false);

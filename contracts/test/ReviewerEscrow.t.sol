@@ -195,4 +195,20 @@ contract ReviewerEscrowTest is AppointmentV8Base {
         }
         assertEq(_held(), owed, "held != owed");
     }
+    // ---- a reviewer named in the agreement (the common path from a deal link): no fee terms on-chain, and the escrow still works
+    function test_a_reviewer_named_in_the_agreement_can_be_paid_through_escrow() public {
+        aid = _card(reviewer); id = _open(aid); _answer(id, true, ALL_YES); _answer(id, false, ALL_YES & ~Q5);
+        assertEq(c8.get(id).reviewer.wallet, reviewer); assertEq(c8.get(id).termsHash, bytes32(0));
+        uint256 e = _escrow(id); _fund(e, biz, FEE); assertEq(es.get(e).payout, reviewer);            // a wallet reviewer is paid at their wallet by default
+        vm.prank(biz); vm.expectRevert("locked: the reviewer accepted or a dispute is waiting for review"); es.withdraw(e);
+        vm.prank(reviewer); c8.review(id, ALL_YES);
+        es.settle(e); assertEq(uint8(es.get(e).state), 2); es.payReviewer(e); assertEq(usd.balanceOf(reviewer), FEE);
+    }
+    function test_a_reviewer_named_in_the_agreement_who_never_decides_means_a_refund() public {
+        aid = _card(reviewer); id = _open(aid); _answer(id, true, ALL_YES); _answer(id, false, ALL_YES & ~Q5);
+        uint256 e = _escrow(id); _fund(e, biz, FEE);
+        vm.warp(block.timestamp + 3 days); c8.expire(id);
+        es.settle(e); assertEq(uint8(es.get(e).state), 3); es.refund(e, biz); assertEq(usd.balanceOf(biz), 1000e6);
+    }
+
 }

@@ -94,7 +94,7 @@ ok("the finished card is saved on her phone", await until(async () => /Laptop re
 const rec = await wallet(finalLink.slice(finalLink.indexOf("#")));
 ok("anyone with a wallet can record the card", await until(async () => !!(await rec.$("#cd-rec"))), await T(rec, "main"));
 await click(rec, "#cd-rec");
-ok("it is recorded as the next agreement, already in force", await until(async () => new RegExp("agreement #" + AGN + "\\b").test(await T(rec, "main"))), await T(rec, "main"));
+ok("it is recorded as the next agreement, already in force", await until(async () => new RegExp("agreement #" + AGN + "\\b").test(await T(rec, "main")), 120000), await T(rec, "main"));   // about 30 s on a local fork
 await rec.close();
 const ag = await words(AG4, "get(uint256)", AGN);
 ok("on-chain it is an agreement between two new passkey accounts with no wallets, accepted at once, with no reviewer", ag(0) === 0n && ag(1) > 0n && ag(2) === 0n && ag(3) > 0n && ag(10) > 0n && ag(6) === 0n);
@@ -230,6 +230,44 @@ ok("the reasons are recorded against his account", (await words(CASES, "evidence
 // ---- 13. what everyone sees
 await go(A.p, "#pk/case/1");
 ok("the public case page names the passkey reviewer, accepted, with the fee terms fingerprint, and shows it decided", await until(async () => new RegExp("passkey account #" + RID, "i").test(await T(A.p, "main")) && /accepted by the reviewer/i.test(await T(A.p, "main")) && /fee terms/i.test(await T(A.p, "main")) && /Decided/.test(await T(A.p, "main"))), await T(A.p, "main"));
+
+// ---- 15. the common path: a deal link that names the reviewer up front. No appointment, no fee terms on-chain, and the escrow is still offered and works
+const AGM = AGN + 1;
+await go(S.p, "#deal/warranty"); await until(async () => !!(await S.p.$("#dl-v")));
+await S.p.$eval("#dl-a", e => { e.value = "Samuel"; e.dispatchEvent(new Event("input")); }); await S.p.$eval("#dl-b", e => { e.value = "Amina"; e.dispatchEvent(new Event("input")); });
+await S.p.$eval("#dl-w", e => { e.value = "Phone screen"; e.dispatchEvent(new Event("input")); }); await S.p.$eval("#dl-v", (e, v) => { e.value = v; e.dispatchEvent(new Event("input")); }, REVIEWER);
+ok("the deal page says the reviewer's fee can be held in escrow", /optional escrow/.test(await T(S.p, "main")));
+await until(async () => /lgtie|#d\//.test(await S.p.$eval("#dl-msg", e => e.value).catch(() => "")));
+const p2 = (await S.p.$eval("#dl-msg", e => e.value)).split("\n").pop().split("#")[1];
+ok("the link names the reviewer", JSON.parse(Buffer.from(p2, "base64url").toString()).v.toLowerCase() === REVIEWER.toLowerCase());
+await go(A.p, "#d/" + p2); await until(async () => !!(await A.p.$("#dd-go"))); await click(A.p, "#dd-go");
+await until(async () => /I have signed/.test(await A.p.$eval("#dd-msg", e => e.value).catch(() => "")));
+const r2 = (await A.p.$eval("#dd-msg", e => e.value)).split(": ").pop();
+await go(S.p, r2.slice(r2.indexOf("#"))); await until(async () => !!(await S.p.$("#cd-sign"))); await click(S.p, "#cd-sign");
+await until(async () => /our agreement is signed/.test(await S.p.$eval("#cd-msgbox", e => e.value).catch(() => "")));
+const f2 = (await S.p.$eval("#cd-msgbox", e => e.value)).split(": ").pop();
+const rec2 = await wallet(f2.slice(f2.indexOf("#"))); await until(async () => !!(await rec2.$("#cd-rec"))); await click(rec2, "#cd-rec");
+ok("the second card is recorded, with the reviewer fixed in it", await until(async () => new RegExp("agreement #" + AGM + "\\b").test(await T(rec2, "main"))) && BigInt((await words(AG4, "get(uint256)", AGM))(6)) === BigInt(REVIEWER), await T(rec2, "main"));
+await rec2.close();
+await go(A.p, "#mine"); await click(A.p, "#find");
+await until(async () => new RegExp("Agreement #" + AGM + "\\b").test(await T(A.p, "#ags")));
+await A.p.evaluate(n => { const card = [...document.querySelectorAll("#ags .card")].find(c => c.querySelector("h3") && new RegExp("Agreement #" + n + ":").test(c.querySelector("h3").textContent)); card.querySelector('[data-act="open"]').click(); }, AGM);
+await until(async () => !!(await A.p.$("#ags .act #cplink"))); await submit(await A.p.$eval("#ags .act #cplink", e => e.dataset.link));
+ok("a case is open under it, with the reviewer from the agreement and no fee terms", read(CASES, "count()(uint256)") === "2" && BigInt((await words(CASES, "get(uint256)", 2))(5)) === BigInt(REVIEWER) && (await words(CASES, "get(uint256)", 2))(27) === 0n);
+await go(A.p, "#mine"); await click(A.p, "#find"); await until(async () => !!(await A.p.$("#cs .qs .yn")));
+await answers(A.p); await click(A.p, '#cs [data-act="answer"]'); await until(async () => !!(await A.p.$("#cs .act #cplink"))); await submit(await A.p.$eval("#cs .act #cplink", e => e.dataset.link));
+await go(S.p, "#mine"); await click(S.p, "#find"); await until(async () => !!(await S.p.$("#cs .qs .yn")));
+await answers(S.p, 4); await click(S.p, '#cs [data-act="answer"]'); await until(async () => !!(await S.p.$("#cs .act #cplink"))); await submit(await S.p.$eval("#cs .act #cplink", e => e.dataset.link));
+ok("they disagree, so it waits for the named reviewer", (await words(CASES, "get(uint256)", 2))(32) === 1n);
+await go(A.p, "#mine"); await click(A.p, "#find");
+ok("her case card offers the escrow for the reviewer named in the agreement", await until(async () => /named in your agreement/.test(await T(A.p, "#cs")) && !!(await A.p.$('#cs a[href="#escrow/2"]'))), await T(A.p, "#cs"));
+const ew3 = await wallet("#escrow/2");
+await until(async () => !!(await ew3.$("#es-new"))); await ew3.$eval("#es-new", e => { e.value = "5"; }); await click(ew3, "#es-create");
+await until(async () => !!(await ew3.$(".escard"))); await w(1000);
+await ew3.$eval(".escard .es-amt", e => { e.value = "5"; }); await click(ew3, '.escard [data-es="fund"]');
+ok("a wallet creates and funds it, bound to the named reviewer and paid at their wallet", await until(async () => /fully funded/.test(await T(ew3, ".escard")) && /Bound to the reviewer named in the agreement/.test(await T(ew3, ".escard"))), await T(ew3, "main"));
+const e3 = await words(ESC, "get(uint256)", 2);
+ok("on-chain: case 2, no terms fingerprint, 5 USDT held, payout = the reviewer's wallet", e3(0) === 2n && e3(3) === 0n && e3(5) === 5000000n && e3(6) === BigInt(REVIEWER));
 
 ok("no page errors", errs.length === 0, errs.join(" | "));
 await b.close(); console.log(fails ? fails + " FAILED" : "all passed"); process.exit(fails ? 1 : 0);

@@ -93,7 +93,7 @@ ok("the finished card is saved on her phone", await until(async () => /Laptop re
 const rec = await wallet(finalLink.slice(finalLink.indexOf("#")));
 ok("anyone with a wallet can record the card", await until(async () => !!(await rec.$("#cd-rec"))), await T(rec, "main"));
 await click(rec, "#cd-rec");
-ok("it is recorded as the next agreement, already in force", await until(async () => new RegExp("agreement #" + AGN + "\\b").test(await T(rec, "main"))), await T(rec, "main"));
+ok("it is recorded as the next agreement, already in force", await until(async () => new RegExp("agreement #" + AGN + "\\b").test(await T(rec, "main")), 120000), await T(rec, "main"));   // about 30 s on a local fork
 await rec.close();
 const ag = await words(AG4, "get(uint256)", AGN);
 ok("on-chain it is an agreement between two new passkey accounts with no wallets, accepted at once, with no reviewer", ag(0) === 0n && ag(1) > 0n && ag(2) === 0n && ag(3) > 0n && ag(10) > 0n && ag(6) === 0n);

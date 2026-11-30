@@ -41,6 +41,6 @@ out="$(cd contracts && forge create src/ReviewerEscrow.sol:ReviewerEscrow --rpc-
 echo "$out" >&2; ES="$(echo "$out" | sed -n 's/^Deployed to: \(0x[0-9a-fA-F]\{40\}\).*/\1/p')"; [ -n "$ES" ] || { echo "Could not read the address."; exit 1; }
 [ "$(cast call "$ES" 'cap()(uint256)' --rpc-url "$RPC" | awk '{print $1}')" = "$CAP" ] && [ "$(cast call "$ES" 'cases()(address)' --rpc-url "$RPC" | tr 'A-F' 'a-f')" = "$(echo "$CS" | tr 'A-F' 'a-f')" ] || { echo "Deployed, but the settings read back wrong: do not use $ES."; exit 1; }
 node -e 'const fs=require("fs"),p=process.argv[4];let s=fs.readFileSync(p,"utf8");const [es,cs,cap]=process.argv.slice(1);
-const line=`escrow: {address: "${es}", cases: "${cs}", cap: ${cap}},   // ReviewerEscrow (optional, beta, unaudited; no owner) bound to TiebreakCaseV8 (set by scripts/deploy-escrow.sh)`;
+const line=`escrow: {address: "${es}", cases: "${cs}", cap: ${cap}, v: 2},   // ReviewerEscrow v2 (optional, beta, unaudited; no owner; also for a reviewer named in the agreement) bound to TiebreakCaseV8 (set by scripts/deploy-escrow.sh)`;
 if(/\n\s*escrow: \{[^}]*\},[^\n]*/.test(s))s=s.replace(/escrow: \{[^}]*\},[^\n]*/,line);else s=s.replace(/(\n\s*published:)/,`\n  ${line}$1`);fs.writeFileSync(p,s)' "$ES" "$CS" "$CAP" "$CONFIG"
 echo "ReviewerEscrow: $ES   (written to $CONFIG)"

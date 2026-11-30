@@ -70,12 +70,13 @@
       return `<div class="card escard" data-i="${e.i}"><p style="margin:0 0 6px"><b>Escrow #${e.i}</b> <span class="badge ${e.state === 2 ? "ok" : e.state === 3 ? "warn" : ""}">${STATE[e.state]}${e.paidOut ? " · sent" : ""}</span></p>
         <p class="small">Fee <b>${money(e.amount)}</b> for ${esc(who(e.reviewer))} · funded <b>${money(e.funded)}</b> (${pct}%)${e.funded === e.amount && e.state === 1 ? ` <span class="badge ok">fully funded</span>` : ""}</p>
         <div class="esbar"><span style="width:${Math.min(100, pct)}%"></span></div>
-        <p class="small mute">Bound to the appointment with terms fingerprint <code>${e.termsHash.slice(0, 14)}…</code>. Paid at ${isZero(e.payout) ? "an address the reviewer has not named yet" : `<code>${short(e.payout)}</code>`}.${e.state === 1 ? ` Now: ${esc(o.why)}.` : ""}</p>
+        <p class="small mute">${/^0x0+$/.test(e.termsHash) ? "Bound to the reviewer named in the agreement." : `Bound to the appointment with terms fingerprint <code>${e.termsHash.slice(0, 14)}…</code>.`} Paid at ${isZero(e.payout) ? "an address the reviewer has not named yet" : `<code>${short(e.payout)}</code>`}.${e.state === 1 ? ` Now: ${esc(o.why)}.` : ""}</p>
         <div class="row">${e.state === 1 && open ? `<input type="text" class="es-amt" placeholder="Amount, e.g. 10" style="max-width:160px"><button class="btn small" data-es="fund" data-i="${e.i}" type="button">Put money in</button><button class="btn small ghost" data-es="withdraw" data-i="${e.i}" type="button">Take my share back</button>` : ""}${next}${pay}${e.state === 3 ? `<button class="btn small" data-es="refund" data-i="${e.i}" type="button">Get my refund</button>` : ""}</div>
         ${e.state !== 3 && !e.paidOut ? `<details><summary class="small">I am the reviewer: where should I be paid?</summary><div class="row"><input type="text" class="es-to" placeholder="0x… the address to be paid at" style="min-width:280px"><button class="btn small ghost" data-es="payout" data-i="${e.i}" data-pk="${e.reviewer.passkey}" data-wallet="${e.reviewer.wallet}" type="button">${e.reviewer.passkey > 0n ? "Sign with my passkey" : "Set with my wallet"}</button></div><p class="small mute">${e.reviewer.passkey > 0n ? "You sign it with your passkey; anyone with a wallet can submit it. Any address works, for example an exchange deposit address or a friend's wallet." : "Your wallet is used by default; you can name another address."}</p></details>` : ""}
         <p class="small es-msg"></p></div>`;
     }));
-    const createForm = hasRv && open && !(c.accepted && c.volunteer) ? `<div class="card"><h3 style="margin-top:0">Hold the fee in escrow</h3><p class="small">For the current appointment: ${esc(who(c.reviewer))}${c.accepted ? " (accepted)" : ""}. If the appointment changes before the reviewer accepts, the escrow refunds everyone. The person who pays (often the business) puts the money in; for a split, each side or a friend can put in their part. Whoever creates it pays nothing but the network fee.</p>
+    const noTerms = /^0x0+$/.test(c.termsHash);
+    const createForm = noTerms && !namedOk() && hasRv && open ? `<p class="small">This reviewer has no fee terms recorded on the case, and the escrow contract on this site cannot hold a fee for them yet. Pay them directly.</p>` : hasRv && open && !(c.accepted && c.volunteer) ? `<div class="card"><h3 style="margin-top:0">Hold the fee in escrow</h3><p class="small">For the reviewer: ${esc(who(c.reviewer))}${/^0x0+$/.test(c.termsHash) ? ", named in your agreement (agree the amount with them first; the amount you set here is the fee everyone sees)" : c.accepted ? " (accepted)" : ""}. If the reviewer changes before they accept, the escrow refunds everyone. The person who pays (often the business) puts the money in; for a split, each side or a friend can put in their part. Whoever creates it pays nothing but the network fee.</p>
       <div class="row"><input type="text" id="es-new" placeholder="Fee in USDT, e.g. 20" style="max-width:200px"><button class="btn" id="es-create" type="button">Create the escrow</button><span id="es-cmsg" class="small"></span></div></div>`
       : !hasRv ? `<p class="small">No reviewer is proposed on this case yet. Propose one first; an escrow is bound to one appointment.</p>` : !open ? "" : `<p class="small">The reviewer volunteered, so there is no fee to hold.</p>`;
     if (stale()) return;
@@ -107,6 +108,8 @@
     });
   }
   /// A one-line link for the case screens: shown only on cases of the contract the escrow is bound to.
+  /// The first deployment needed fee terms on the case, so it could not serve a reviewer named in the agreement; version 2 can.
+  const namedOk = () => on() && Number(ES().v || 1) >= 2;
   const linkFor = (caseId, contract) => on() && contract && contract.toLowerCase() === CASES().toLowerCase() ? `<a class="small" href="#escrow/${caseId}">Hold the reviewer's fee in escrow (optional)</a>` : "";
-  window.TB_ESCROW = {page, on, linkFor, readEscrow, outcome};
+  window.TB_ESCROW = {page, on, namedOk, linkFor, readEscrow, outcome};
 })();
