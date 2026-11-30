@@ -290,17 +290,20 @@
   const ctx = {};   // the account and credential in use, for the buttons below
   function agreementCard(a, accountId, credentialId) {
     const P = policyOf(a.ruleSetId), inForce = a.acceptedAt !== 0 && !a.cancelled, state = a.cancelled ? "Withdrawn" : inForce ? "In force since " + when(a.acceptedAt) : a.proposer.passkey === BigInt(accountId) ? "Waiting for the other side to accept" : "Waiting for you to accept", div = document.createElement("div"); div.className = "card";
-    div.innerHTML = `<h3>Agreement #${a.id}: ${esc(P ? P.name : "rule set " + a.ruleSetId)}</h3><p><span class="badge${inForce ? " ok" : ""}">${esc(state)}</span></p>
-      <table class="vt facts"><tbody>
-        <tr><td>Proposed by</td><td>${a.proposer.passkey ? (a.proposer.passkey === BigInt(accountId) ? "You" : "Passkey account #" + a.proposer.passkey) : `<code>${short(a.proposer.wallet)}</code>`}</td></tr>
-        <tr><td>Neutral reviewer</td><td>${isZero(a.reviewer) ? "Not named yet. If you disagree about any answer, you choose one together." : `<code>${short(a.reviewer)}</code><br><span data-rid="${a.reviewer}"${!inForce && !a.cancelled && a.counterparty.passkey === BigInt(accountId) ? " data-rid-short" : ""}></span>`}</td></tr>
-        <tr><td>Time to answer</td><td>${a.answerWindow / DAY} day${a.answerWindow / DAY === 1 ? "" : "s"} after a dispute starts</td></tr>
-        <tr><td>Time to decide</td><td>${a.reviewWindow / DAY} day${a.reviewWindow / DAY === 1 ? "" : "s"} for the reviewer after that</td></tr></tbody></table>
+    const me = BigInt(accountId), byMe = a.proposer.passkey === me, days = n => n + " day" + (n === 1 ? "" : "s");
+    const proposer = a.proposer.passkey ? (byMe ? "You" : "Passkey account #" + a.proposer.passkey) : `<code>${short(a.proposer.wallet)}</code>`;
+    div.innerHTML = `<div class="aghead"><h3>${esc(P ? P.name : "Rules #" + a.ruleSetId)}</h3><span class="small mute">Agreement #${a.id}</span></div><p><span class="badge${inForce ? " ok" : ""}">${esc(state)}</span></p>
+      <div class="agsum">
+        <span>Proposed by</span><span>${proposer}</span>
+        <span>Reviewer</span><span>${isZero(a.reviewer) ? "Not named yet: you choose one together if you disagree" : `<span data-rid="${a.reviewer}" data-rid-short></span>`}</span>
+        <span>Deadlines</span><span>${days(a.answerWindow / DAY)} to answer, then ${days(a.reviewWindow / DAY)} to decide</span>
+      </div>
+      ${isZero(a.reviewer) ? "" : `<details class="agmore"><summary class="small">About the reviewer</summary><p class="small" style="margin:6px 0 0"><code>${short(a.reviewer)}</code> · <a href="#reviewer/${a.reviewer}">their record</a></p><p class="small" style="margin:4px 0 0"><span data-rid="${a.reviewer}"></span></p></details>`}
       ${inForce || a.cancelled ? "" : `<p class="small mute">Once you accept, nothing in it can change.</p>`}
       ${!inForce && !a.cancelled && a.counterparty.passkey === BigInt(accountId) ? `<div class="note consent" data-consent="${a.reviewer}"></div>` : ""}
       ${!inForce && !a.cancelled && a.counterparty.passkey === BigInt(accountId) ? `<div class="row"><button class="btn" data-act="accept" type="button">Accept with my passkey</button></div>` : ""}
       ${!inForce && !a.cancelled && a.proposer.passkey === BigInt(accountId) ? `<div class="row"><button class="btn ghost" data-act="withdraw" type="button">Withdraw this proposal</button></div>` : ""}
-      ${inForce ? ((a.openCases || []).length ? `<div class="note">A case is already open under this agreement: ${a.openCases.map(id => `<a href="#" data-goto="mc-${id}">case #${id}</a>`).join(", ")}. Continue it there.</div><details><summary class="small">Open another case under this agreement</summary><div class="row"><button class="btn small ghost" data-act="open" type="button">Yes, open a separate new case</button></div></details>`
+      ${inForce ? ((a.openCases || []).length ? `<p class="agopen small"><b>Open case${a.openCases.length === 1 ? "" : "s"}:</b> ${a.openCases.map(id => `<a href="#" data-goto="mc-${id}">#${id}</a>`).join(" ")} <span class="mute">· continue there</span></p><details><summary class="small mute">Open another case under this agreement</summary><div class="row"><button class="btn small ghost" data-act="open" type="button">Yes, open a separate new case</button></div></details>`
         : `<div class="row"><button class="btn ghost" data-act="open" type="button">Start a dispute under this agreement</button></div>`) : ""}<div class="act"></div>`;
     div.querySelectorAll("[data-goto]").forEach(l => l.onclick = e => { e.preventDefault(); const t = document.getElementById(l.dataset.goto); if (t) { if (t.closest("details")) t.closest("details").open = true; t.scrollIntoView({behavior: "smooth", block: "start"}); } });
     $("#ags").appendChild(div);

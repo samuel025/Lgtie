@@ -205,7 +205,7 @@
         if (!el.isConnected) return;
         const shortForm = el.hasAttribute("data-rid-short");
         el.innerHTML = p ? `<span class="rid"><span>${nameHtml(p)} <span class="badge ok">signed identity</span></span>${shortForm ? "" : `<span class="small mute">${link(p.url)}${extraHtml(p) ? " · " + extraHtml(p) : ""}</span>${p.disclosure ? `<span class="small mute">Disclosed relationships: ${esc(p.disclosure)}</span>` : ""}`}</span>`
-          : shortForm ? `<span class="badge warn">address only</span>` : `<span class="badge warn">address only</span> <span class="small mute">no signed identity found. <a href="#reviewer/${addr}">Ask the reviewer to add one</a>.</span>`;
+          : shortForm ? `<code>${esc(addr.slice(0, 6) + "…" + addr.slice(-4))}</code> <span class="badge warn">address only</span>` : `<span class="badge warn">address only</span> <span class="small mute">no signed identity found. <a href="#reviewer/${addr}">Ask the reviewer to add one</a>.</span>`;
       });
     }
   }

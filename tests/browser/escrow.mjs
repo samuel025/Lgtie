@@ -253,7 +253,7 @@ ok("the second card is recorded, with the reviewer fixed in it", await until(asy
 await rec2.close();
 await go(A.p, "#mine"); await click(A.p, "#find");
 await until(async () => new RegExp("Agreement #" + AGM + "\\b").test(await T(A.p, "#ags")));
-await A.p.evaluate(n => { const card = [...document.querySelectorAll("#ags .card")].find(c => c.querySelector("h3") && new RegExp("Agreement #" + n + ":").test(c.querySelector("h3").textContent)); card.querySelector('[data-act="open"]').click(); }, AGM);
+await A.p.evaluate(n => { const card = [...document.querySelectorAll("#ags .card")].find(c => c.querySelector(".aghead") && new RegExp("Agreement #" + n + "\\b").test(c.querySelector(".aghead").textContent)); card.querySelector('[data-act="open"]').click(); }, AGM);
 await until(async () => !!(await A.p.$("#ags .act #cplink"))); await submit(await A.p.$eval("#ags .act #cplink", e => e.dataset.link));
 ok("a case is open under it, with the reviewer from the agreement and no fee terms", read(CASES, "count()(uint256)") === "2" && BigInt((await words(CASES, "get(uint256)", 2))(5)) === BigInt(REVIEWER) && (await words(CASES, "get(uint256)", 2))(27) === 0n);
 await go(A.p, "#mine"); await click(A.p, "#find"); await until(async () => !!(await A.p.$("#cs .qs .yn")));
