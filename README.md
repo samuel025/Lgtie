@@ -108,6 +108,7 @@ Other entries also compile rules to TapeOut circuits; we do not claim to be firs
 - **Contract clause.** Generates a short clause for your written contract that points disagreements at the published rules. It is a template, not legal advice.
 - **Signed deals with no wallet and no fee.** A deal link can carry a passkey signature from each side (an agreement card). Nothing is recorded on X Layer unless there is a dispute; then anyone with a wallet records the card (and pays the small fees), and the reviewer can be agreed after the dispute starts. [How it works](docs/AGREEMENT-CARDS.md).
 - **Deal links.** On any template, "Create deal link" makes a chat-ready message and a link to send on WhatsApp, Telegram or email before money moves. The other person opens a page with the deal, the yes/no questions and a free checker, and agrees with a passkey. The details stay in the link after the `#`, so the page sends them to no server, and chat apps show a preview card for the template. [How it works](docs/FEATURES.md).
+- **Optional reviewer fee escrow.** When a dispute starts, the reviewer's fee can be paid directly (the default) or held by `ReviewerEscrow`, a contract with no owner and no fee: it pays the reviewer only if they decide the case, and gives each funder back exactly their share in every other ending (expired, settled without a reviewer, reviewer replaced or volunteering, never fully funded). It works for a reviewer named in the deal and for one appointed after the dispute. The case card offers it; the business (or anyone) funds it at `#escrow/<case>`; once a dispute is waiting the money cannot be pulled out; a passkey-only reviewer names where to be paid by signing it; anyone then presses Settle and Send. Beta, unaudited, at most 100 USDT per escrow. [How it works](docs/ESCROW-DESIGN.md).
 - **Automatic questions.** A publisher marks questions the chain answers (evidence attached in time, case opened by a date, or a value read from another contract) at `#auto/<rule set number>`, with a review screen before writing it once. Case pages mark them "Answered by the chain" and do not ask the sides about them.
 - **Pricing and subscriptions** on the `#pricing` page.
 
@@ -119,7 +120,9 @@ Other entries also compile rules to TapeOut circuits; we do not claim to be firs
 
 **For a reviewer**
 - **A decision form** where the reviewer sees only the questions the sides disagree on, and must write reasons and declare no conflict of interest before deciding.
-- **A named profile**, signed with their wallet, with a declaration of any relationship to the people they may judge. It shows next to their address on agreements, cases and receipts, and in a "who will decide?" box shown before anyone accepts an agreement.
+- **No wallet needed.** A reviewer can use only a passkey: sign a profile at `#reviewer/passkey`, list in the directory, accept an appointment and decide by signature, while anyone with a wallet submits.
+- **Paid if they decide.** When the fee is held in escrow, the reviewer sees it is fully funded before accepting, names any address to be paid at, and is paid only for deciding.
+- **A named profile**, signed with their wallet or passkey, with a declaration of any relationship to the people they may judge. It shows next to their address on agreements, cases and receipts, and in a "who will decide?" box shown before anyone accepts an agreement.
 - **An evidence list** the reviewer's statement can be checked against, to show which evidence existed before the decision.
 
 **For anyone**
@@ -146,7 +149,7 @@ LGtie holds no money and takes no cut of any dispute. It earns from using the sy
 | **Business** | 29 USDT a month, or 290 a year | 50 cases a month under the business's agreements, including cases its customers open |
 | **Pro** | 99 USDT a month, or 990 a year | 300 cases a month, for protocols and programmes with a steady flow |
 
-- **Paid straight through.** Each payment goes from the payer to the treasury in the same transaction. The contracts never hold funds, and a test checks that they hold exactly nothing after every kind of payment.
+- **Paid straight through.** Each payment goes from the payer to the treasury in the same transaction. The billing contracts never hold funds (only the optional reviewer escrow does, and LGtie takes nothing from it), and a test checks that they hold exactly nothing after every kind of payment.
 - **A business cannot block a customer.** If the business has no subscription, whoever opens the case pays the fee, so a business that does not pay can never stop a customer from opening a dispute.
 - **Prices are capped in the code.** The owner can change prices, but never above 10 USDT per case, 500 per month and 5,000 per year, and ownership moves in two steps.
 - **No auto-renew**, because there is no server to charge anyone. Subscribe again before a plan ends.
@@ -215,7 +218,7 @@ node tests/templates.test.mjs                  # the five templates
 node tests/autoq.test.mjs                      # automatic questions: the reference the contracts are checked against
 node tests/directory.test.mjs                  # the reviewer directory's statistics
 node tests/reviewerid.test.mjs                 # named reviewers: wallet signatures, profile codes
-cd contracts && forge test                     # 414 contract tests, including billing, cards and automatic questions (many run on a fork of X Layer and need network access)
+cd contracts && forge test                     # 579 contract tests, including billing, cards, appointments, escrow and automatic questions (many run on a fork of X Layer and need network access)
 node tests/mainnet-verify.mjs                  # read-only check of circuit #13 on X Layer
 ```
 
