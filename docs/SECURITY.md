@@ -198,7 +198,8 @@ Known limits, stated plainly:
 - **Whoever submits chooses the timing, not the content.**
 - Subscriptions bought on earlier billing contracts do not carry over.
 
-## Optional reviewer fee escrow (ReviewerEscrow; deployed Nov 29, 2026 at 0xec7D7EC8F447C33538e8841e82BE6daA551EF16D)
+## Optional reviewer fee escrow (ReviewerEscrow version 2; deployed Nov 30, 2026 at 0x498508ffAE6c61DAf2ce51A17380B0EE923923d1)
+- Version 2 also serves a reviewer named in the agreement (no fee terms on the case). That binding cannot change either, because V8 refuses new proposals for such a case. Version 1 (`0xec7D…F16D`) never held funds and the site no longer uses it.
 - **It holds money**, unlike every other LGtie contract. It is unaudited. Before anyone other than the project uses it: an independent audit, legal advice on holding funds for others, and a small real run with the project's own wallets (docs/ESCROW-DESIGN.md, section 7).
 - **No owner, admin, fee, pause or upgrade.** The case contract, passkey registry, token and per-escrow cap (100 USDT by default) are fixed at deployment. There is no function that sends money anywhere except: the reviewer's payout address after the reviewer decided (`payReviewer`), a funder's own share after a refund outcome (`refund`), and a funder's own share before anything depends on it (`withdraw`).
 - **What it trusts:** only the public state of the deployed `TiebreakCaseV8` (which has no owner). "Decided by the reviewer" is read as Final with a disputed question, which V8 can only reach through the reviewer's decision.
