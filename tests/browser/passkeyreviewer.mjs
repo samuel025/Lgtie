@@ -47,7 +47,13 @@ await go(R.p, "#join"); await click(R.p, "#mk");
 ok("Rosa makes a passkey", await until(async () => /^lgtie1\./.test(await R.p.$eval("#claim", e => e.value).catch(() => ""))));
 const rk = await R.p.evaluate(c => { const k = window.TB_PASSKEYS.parseClaim(c); return {h: String(k.handleHash), x: String(k.x), y: String(k.y), rp: String(k.rpIdHash)}; }, await R.p.$eval("#claim", e => e.value));
 const before = Number(read(PKA, "count()(uint256)"));
-send(OWNER, PKA, "create(bytes32,(uint256,uint256,bytes32))", rk.h, `(${rk.x},${rk.y},${rk.rp})`);
+ok("the passkey page gives a link to send, not a code to copy", /#pk\/register\/lgtie1\./.test(await R.p.$eval("#reglink", e => e.value)) && !(await R.p.$("#cpclaim")));
+const regUrl = (await R.p.$eval("#reglink", e => e.value)).split(": ").pop();
+const rg = await wallet(regUrl.slice(regUrl.indexOf("#")));
+ok("whoever opens the link sees one button to register it", await until(async () => !!(await rg.$("#rg-go:not([disabled])"))), await T(rg, "main"));
+await click(rg, "#rg-go");
+ok("they register it with their wallet", await until(async () => /Registered as account #/.test(await T(rg, "#rg-m"))), await T(rg, "#rg-m"));
+await rg.close();
 const ID = Number(read(PKA, "count()(uint256)")); ok("her passkey is registered as account #" + ID + ", with no wallet", ID === before + 1);
 
 await go(R.p, "#reviewer/passkey");

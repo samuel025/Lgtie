@@ -172,6 +172,13 @@ ok("he signs the acceptance", await until(async () => !!(await RV.p.$("#cs .rc-o
 await submit(await RV.p.$eval("#cs .rc-out [data-cp]", e => e.dataset.link));
 const a3 = await words(CASES, "get(uint256)", 1);
 ok("on-chain he has accepted, not as a volunteer", a3(24) === 1n && a3(25) === 0n);
+// ---- 11b. paid directly: he confirms he has been paid (free, no transaction) and both sides can see it
+await go(RV.p, "#mine"); await click(RV.p, "#find");
+ok("his card offers 'I've been paid'", await until(async () => !!(await RV.p.$("#cs [data-paid]"))), await T(RV.p, "#cs"));
+await click(RV.p, "#cs [data-paid]");
+ok("he confirms it with his passkey", await until(async () => /You confirmed you have been paid/.test(await T(RV.p, "#cs"))), await T(RV.p, "#cs"));
+await go(A.p, "#mine"); await click(A.p, "#find");
+ok("Amina's case card shows that the reviewer confirmed payment, checked against his passkey account", await until(async () => /Reviewer confirmed payment received/.test(await T(A.p, "#cs"))), await T(A.p, "#cs"));
 
 // ---- 12. he decides the disputed question and records his reasons, both by signature
 await go(RV.p, "#mine"); await click(RV.p, "#find");
@@ -194,6 +201,7 @@ ok("the reasons are recorded against his account", (await words(CASES, "evidence
 
 // ---- 13. what everyone sees
 await go(A.p, "#pk/case/1");
+ok("the public case page says the reviewer confirmed payment", await until(async () => /Reviewer confirmed payment received/.test(await T(A.p, "#paidst"))), await T(A.p, "#paidst"));
 ok("the public case page names the passkey reviewer, accepted, with the fee terms fingerprint, and shows it decided", await until(async () => new RegExp("passkey account #" + RID, "i").test(await T(A.p, "main")) && /accepted by the reviewer/i.test(await T(A.p, "main")) && /fee terms/i.test(await T(A.p, "main")) && /Decided/.test(await T(A.p, "main"))), await T(A.p, "main"));
 
 // ---- 14. the billing contract: the first case contract was added at once, and nothing else can charge

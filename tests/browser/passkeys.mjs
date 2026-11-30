@@ -44,7 +44,7 @@ const claim = await p.$eval("#claim", e => e.value);
 ok("the page shows a short read-back code for a phone or chat check", /Read-back code/.test(await T("main")));
 
 // ---- 2. The business registers her passkey and proposes an agreement.
-await as(BUSINESS, "#pk/agree"); await p.type("#cc", claim); await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.type("#terms", "Acme Laptops sales terms v1");
+await as(BUSINESS, "#pk/agree/" + claim);   /* an invite link carries the code: nobody pastes it */ await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.type("#terms", "Acme Laptops sales terms v1");
 await p.click("#go");
 ok("the business registers the customer and lands on the agreement", await until(async () => /^#pk\/agreement\/1$/.test(await p.evaluate(() => location.hash))), await T("#msg"));
 ok("the reviewer is remembered, so the next invite page has it already", (await p.evaluate(() => localStorage.getItem("lgtie.lastReviewer"))) === REVIEWER);
@@ -183,11 +183,11 @@ ok("a passkey nobody has registered finds no account", await until(async () => /
 const parsed = JSON.parse(Buffer.from(claim2.slice(7).replace(/-/g, "+").replace(/_/g, "/"), "base64").toString());
 const ev = crypto.generateKeyPairSync("ec", {namedCurve: "prime256v1"}).publicKey.export({format: "jwk"}), hx = s => "0x" + Buffer.from(s, "base64url").toString("hex");
 const forged = "lgtie1." + b64u({x: hx(ev.x), y: hx(ev.y), rp: parsed.rp, h: parsed.h, id: "localhost"});   // Sam's handle, but someone else's key
-await as(BUSINESS, "#pk/agree"); await p.type("#cc", forged); await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.click("#go");
+await as(BUSINESS, "#pk/agree/" + forged);   /* an invite link carries the code: nobody pastes it */ await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.click("#go");
 ok("a dishonest business can register an account under Sam's handle with its own key (the chain cannot stop that)", await until(async () => /^#pk\/agreement\/2$/.test(await p.evaluate(() => location.hash))), await T("#msg"));
 await as("", "#mine"); await p.$eval("#find", e => e.click());
 ok("Sam's page warns him not to use that account, because his passkey does not control it", await until(async () => /Do not use this account/.test(await T("#list"))), await T("#fm") + await T("#list"));
-await as(BUSINESS, "#pk/agree"); await p.type("#cc", claim2); await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.click("#go");
+await as(BUSINESS, "#pk/agree/" + claim2);   /* an invite link carries the code: nobody pastes it */ await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.click("#go");
 ok("registering Sam's real claim afterwards is refused, because the handle is taken by a different key", await until(async () => /already registered to a different key/.test(await T("#msg"))), await T("#msg"));
 ok("no page errors", errs.length === 0, errs.join(" | "));
 await b.close(); console.log(fails ? fails + " FAILED" : "all passed"); process.exit(fails ? 1 : 0);

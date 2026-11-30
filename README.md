@@ -121,7 +121,9 @@ Other entries also compile rules to TapeOut circuits; we do not claim to be firs
 **For a reviewer**
 - **A decision form** where the reviewer sees only the questions the sides disagree on, and must write reasons and declare no conflict of interest before deciding.
 - **No wallet needed.** A reviewer can use only a passkey: sign a profile at `#reviewer/passkey`, list in the directory, accept an appointment and decide by signature, while anyone with a wallet submits.
-- **Paid if they decide.** When the fee is held in escrow, the reviewer sees it is fully funded before accepting, names any address to be paid at, and is paid only for deciding.
+- **Paid if they decide.** When the business holds the fee in escrow, the reviewer sees it is fully funded before accepting, names any address to be paid at, and is paid only for deciding. The customer never pays the reviewer and is not offered the escrow.
+- **"I've been paid".** When the fee is paid directly (bank, mobile money, USDT), the reviewer taps one button to confirm it arrived. It is signed with their passkey or wallet, free and off-chain, published to the relays, and checked in every browser against the reviewer's keys; both sides then see "Reviewer confirmed payment received" on the case.
+- **Registered by a link, not a code.** A reviewer who makes a passkey gets a link to send to whoever registers them (`#pk/register/…`): they tap it and press one button. Customers never need this, because signing a deal link creates their account when the card is recorded.
 - **A named profile**, signed with their wallet or passkey, with a declaration of any relationship to the people they may judge. It shows next to their address on agreements, cases and receipts, and in a "who will decide?" box shown before anyone accepts an agreement.
 - **An evidence list** the reviewer's statement can be checked against, to show which evidence existed before the decision.
 

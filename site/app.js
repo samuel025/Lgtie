@@ -82,7 +82,7 @@
         <h1>Settle disputes fairly, with rules everyone can see first.</h1>
         <p class="sub">A business publishes its rules before anything goes wrong. You both answer the same yes or no questions. Only the answers you disagree on go to a neutral person, and anyone can check the result.</p>
         <div class="cta"><a class="btn" href="#check/warranty">Try a claim check <span class="arr">→</span></a><a class="btn ghost" href="#case/1">See a real case</a></div>
-        <div class="quick" aria-label="Quick links"><b>Jump to</b><a href="#templates">Templates</a><a href="#build">Build a checker</a><a href="#agree">Make an agreement</a><a href="#pk/agree">Invite a customer</a><a href="#mine">My cases</a><a href="#join">Get a passkey</a><a href="#reviewer">See who decided cases</a><a href="#verify">Re-check a result</a></div>
+        <div class="quick" aria-label="Quick links"><b>Jump to</b><a href="#templates">Templates</a><a href="#build">Build a checker</a><a href="#agree">Make an agreement</a><a href="#deal/warranty">Invite a customer</a><a href="#mine">My cases</a><a href="#join">Get a passkey</a><a href="#reviewer">See who decided cases</a><a href="#verify">Re-check a result</a></div>
         <p class="small mute fine">Checking a claim needs no account and no wallet. LGtie never holds anyone's money.</p>
       </div>
       <div class="panel stage">${art("ember")}<div class="viz" id="heroviz" aria-label="A live simulation of the circuit"></div></div>
@@ -274,7 +274,6 @@
       ["publish", "Start from a template", "Second-hand sale, freelance work, rental deposit, bug bounty or warranty: try one in a minute.", "#templates", "See the templates"],
       ["publish", "Publish your rules", "Turn your policy into a claim check your customers can use.", "#build", "Open the builder"],
       ["invite", "Send a customer a deal link", "They read the rules and sign with the passkey on their phone. No code to copy and no wallet for them.", "#deal/warranty", "Create a deal link"],
-      ["invite", "Invite with a sign-up code", "If your customer already made a passkey and sent you their sign-up code.", "#pk/agree", "Use a code"],
       ["wallet", "Invite a customer with a wallet", "Propose an agreement that fixes the rules, the neutral person and the time limits.", "#agree", "Make an agreement"],
       ["cases", "Handle a case", "Open a dispute, answer the questions, or look one up by number.", "#case", "Go to cases"],
       ["records", "Inbox", "Customers who use a passkey send you their signed answers here. You review and submit them with one click.", "#inbox", "Open my inbox"],
@@ -374,6 +373,7 @@
     if (view === "mine") return window.TB_PASSKEYS.mine();
     if (view === "relay") return window.TB_PASSKEYS.relay(key || "");
     if (view === "inbox") return window.TB_PASSKEYS.inbox();
+    if (view === "pk" && key === "register") return window.TB_PASSKEYS.register(rest.join("/"));
     if (view === "pk") return key === "agree" ? window.TB_PASSKEYS.agree(rest[0] || "", rest[1] || "") : key === "agreement" ? window.TB_PASSKEYS.agreement(rest[0] || 1) : key === "cases" ? window.TB_PASSKEYS.all() : /^v[45678]case$/.test(key) ? window.TB_PASSKEYS.legacyCase(rest[0] || 1, key.slice(0, 2)) : /^v[27]agreement$/.test(key) ? window.TB_PASSKEYS.legacyAgreement(rest[0] || 1, key.slice(0, 2)) : key === "case" ? window.TB_PASSKEYS.case(rest[0] || 1, rest[1] === "decide") : window.TB_PASSKEYS.agree();
     if (view === "case") return key ? window.TB_CASES.view(key) : window.TB_CASES.list();
     if (view === "build") return window.TB_BUILD.build(key);

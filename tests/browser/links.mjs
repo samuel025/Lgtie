@@ -17,8 +17,8 @@ const visible = (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRec
 
 const p = await page("en");
 await p.goto(BASE); await w(1500);
-ok("the header shows Templates next to the main links", (await hrefs(p, "#nav > a")).join(",") === "#about,#templates,#check/warranty,#for-business,#mine,#case/1", (await hrefs(p, "#nav > a")).join(","));
-ok("a More menu holds the rest, closed at first", (await hrefs(p, "#nav .more .menu a")).join(",") === "#build,#agree,#inbox,#reviewer,#pricing,#verify,#join" && !(await isOpen(p)));
+ok("the header shows Templates next to the main links", (await hrefs(p, "#nav > a")).join(",") === "#about,#templates,#check/warranty,#for-business,#directory,#mine,#case/1", (await hrefs(p, "#nav > a")).join(","));
+ok("a More menu holds the rest, closed at first", (await hrefs(p, "#nav .more .menu a")).join(",") === "#build,#agree,#inbox,#reviewer,#reviewer/passkey,#pricing,#verify,#join" && !(await isOpen(p)));
 await p.click("#nav .more summary"); await w(200);
 ok("clicking More opens it", await visible(p, "#nav .more .menu"));
 await p.keyboard.press("Escape"); await w(200);
@@ -30,11 +30,11 @@ ok("picking an item goes there and closes the menu", (await p.evaluate(() => loc
 ok("the More label shows that you are inside it", await p.$eval("#nav .more summary", e => e.classList.contains("on")));
 
 await p.goto(BASE + "#"); await w(1500);
-ok("the home page has a Jump to row right under the headline", (await hrefs(p, ".quick a")).join(",") === "#templates,#build,#agree,#pk/agree,#mine,#join,#reviewer,#verify", (await hrefs(p, ".quick a")).join(","));
+ok("the home page has a Jump to row right under the headline", (await hrefs(p, ".quick a")).join(",") === "#templates,#build,#agree,#deal/warranty,#mine,#join,#reviewer,#verify", (await hrefs(p, ".quick a")).join(","));
 ok("and it is visible without scrolling", await p.$eval(".quick", e => e.getBoundingClientRect().bottom < innerHeight));
-ok("the footer is a grouped sitemap with every page in it", (await p.$$eval(".fcols h5", h => h.map(x => x.textContent))).join("|") === "Use it|For businesses|Check and trust");
+ok("the footer is a grouped sitemap with every page in it", (await p.$$eval(".fcols h5", h => h.map(x => x.textContent))).join("|") === "Get started|Your cases|Reviewers|Businesses|Check it yourself");
 const f = await hrefs(p, ".fcols a");
-ok("with at least fourteen links, including the ones that were hidden before", f.length >= 14 && ["#templates", "#verify", "#reviewer", "#join", "#mine", "#build", "#agree", "#inbox", "#pk/agree", "#about"].every(h => f.includes(h)), f.join(","));
+ok("with at least fourteen links, including the ones that were hidden before", f.length >= 14 && ["#templates", "#verify", "#reviewer", "#join", "#mine", "#build", "#inbox", "#deal/warranty", "#directory", "#about"].every(h => f.includes(h)), f.join(","));
 ok("external links open safely in a new tab", await p.$$eval('.fcols a[target="_blank"]', a => a.length >= 2 && a.every(x => /noopener/.test(x.rel))));
 ok("every internal footer link goes to a real page", await (async () => { for (const h of f.filter(x => x.startsWith("#"))) { await p.goto(BASE + h); await w(700); const t = await p.$eval("main", m => m.innerText).catch(() => ""); if (t.trim().length < 20 || /doesn't exist/.test(t) && false) return h; } return true; })() === true);
 
@@ -43,7 +43,7 @@ const z = await page("zh");
 await z.goto(BASE); await w(1500);
 await p.goto(BASE + "#"); await p.waitForSelector(".quick", {timeout: 8000}).catch(() => {});
 ok("the quick links use plain words, with no jargon in the hero", !/circuit|reviewer|X Layer/i.test(await p.$eval(".quick", e => e.innerText)));
-ok("in Chinese the More menu, the quick links and the footer are translated", await (async () => { const t = await z.evaluate(() => document.querySelector("#nav").innerText + "|" + document.querySelector(".quick").innerText + "|" + document.querySelector("footer").innerText); return /更多/.test(t) && /快速前往/.test(t) && /模板/.test(t) && /核对与信任/.test(t) && /源代码与文档/.test(t) && !/Jump to|Check and trust/.test(t); })());
+ok("in Chinese the More menu, the quick links and the footer are translated", await (async () => { const t = await z.evaluate(() => document.querySelector("#nav").innerText + "|" + document.querySelector(".quick").innerText + "|" + document.querySelector("footer").innerText); return /更多/.test(t) && /快速前往/.test(t) && /模板/.test(t) && /自己核对/.test(t) && /源代码与文档/.test(t) && !/Jump to|Check and trust/.test(t); })());
 
 // a phone
 const m = await page("en", {width: 390, height: 800, isMobile: true, deviceScaleFactor: 2});

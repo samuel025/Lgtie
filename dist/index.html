@@ -475,7 +475,7 @@ html[lang^="zh"] .btn,html[lang^="zh"] input,html[lang^="zh"] select,html[lang^=
 <header><div class="bar"><a class="brand" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="7" fill="#111"/><path d="M6.5 6.5h5a5.5 5.5 0 010 11h-5z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="19.2" cy="12" r="1.5" fill="none" stroke="#fff" stroke-width="1.5"/></svg>LGtie</a>
 <nav id="nav"><a href="#about" data-k="about">How it works</a><a href="#templates" data-k="templates">Templates</a><a href="#check/warranty" data-k="check">Try a claim check</a><a href="#for-business" data-k="for-business">For businesses</a><a href="#directory" data-k="directory">Reviewers</a><a href="#mine" data-k="mine">My cases</a><details class="more"><summary>More</summary><div class="menu"><a href="#build" data-k="build">Build a checker</a><a href="#agree" data-k="agree">Make an agreement</a><a href="#inbox" data-k="inbox">Inbox</a><a href="#reviewer" data-k="reviewer">Reviewer records</a><a href="#reviewer/passkey" data-k="reviewer">Become a reviewer</a><a href="#pricing" data-k="pricing">Pricing</a><a href="#verify" data-k="verify">Verify a circuit</a><a href="#join" data-k="join">Get a passkey</a></div></details><a class="pill" href="#case/1">See a real case</a></nav></div></header>
 <main id="main"></main>
-<footer><div class="wrap"><div class="fcols"><div><h5>Get started</h5><a href="#deal/warranty">Send a deal link</a><a href="#templates">Pick a template</a><a href="#check/warranty">Try a claim check</a><a href="#case/1">See a real case</a></div><div><h5>Your cases</h5><a href="#mine">My cases</a><a href="#cards">My signed cards</a><a href="#join">Get a passkey (no wallet)</a></div><div><h5>Reviewers</h5><a href="#directory">Find a reviewer</a><a href="#reviewer/passkey">Become a reviewer</a><a href="#reviewer">Reviewer records</a><a href="https://github.com/samuel025/Lgtie/blob/main/docs/ESCROW-DESIGN.md" target="_blank" rel="noopener noreferrer">How fee escrow works</a></div><div><h5>Businesses</h5><a href="#for-business">What a business can do</a><a href="#pk/agree">Invite a customer</a><a href="#inbox">Inbox</a><a href="#build">Write your own rules</a><a href="embed-demo.html">Put it on your website</a><a href="#pricing">Pricing</a></div><div><h5>Check it yourself</h5><a href="#about">How it works</a><a href="#rules">Published rules</a><a href="#verify">Check rules on X Layer</a><a href="https://github.com/samuel025/Lgtie" target="_blank" rel="noopener noreferrer">Source code and docs</a><a href="https://github.com/samuel025/Lgtie/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security notes</a></div></div><div class="fnote"><b style="color:#000">LGtie</b> is a hackathon prototype on X Layer, and its contracts are unaudited. LGtie never holds your money. The only contract that holds funds is the optional reviewer fee escrow: it has no owner, follows fixed rules and caps each escrow at 100 USDT (beta). Results show how the agreed rules apply to the answers given; they do not prove the answers are true.</div></div></footer>
+<footer><div class="wrap"><div class="fcols"><div><h5>Get started</h5><a href="#deal/warranty">Send a deal link</a><a href="#templates">Pick a template</a><a href="#check/warranty">Try a claim check</a><a href="#case/1">See a real case</a></div><div><h5>Your cases</h5><a href="#mine">My cases</a><a href="#cards">My signed cards</a><a href="#join">Get a passkey (no wallet)</a></div><div><h5>Reviewers</h5><a href="#directory">Find a reviewer</a><a href="#reviewer/passkey">Become a reviewer</a><a href="#reviewer">Reviewer records</a><a href="https://github.com/samuel025/Lgtie/blob/main/docs/ESCROW-DESIGN.md" target="_blank" rel="noopener noreferrer">How fee escrow works</a></div><div><h5>Businesses</h5><a href="#for-business">What a business can do</a><a href="#deal/warranty">Invite a customer</a><a href="#inbox">Inbox</a><a href="#build">Write your own rules</a><a href="embed-demo.html">Put it on your website</a><a href="#pricing">Pricing</a></div><div><h5>Check it yourself</h5><a href="#about">How it works</a><a href="#rules">Published rules</a><a href="#verify">Check rules on X Layer</a><a href="https://github.com/samuel025/Lgtie" target="_blank" rel="noopener noreferrer">Source code and docs</a><a href="https://github.com/samuel025/Lgtie/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security notes</a></div></div><div class="fnote"><b style="color:#000">LGtie</b> is a hackathon prototype on X Layer, and its contracts are unaudited. LGtie never holds your money. The only contract that holds funds is the optional reviewer fee escrow: it has no owner, follows fixed rules and caps each escrow at 100 USDT (beta). Results show how the agreed rules apply to the answers given; they do not prove the answers are true.</div></div></footer>
 <script>/* zh.js */
 // Chinese translations for the app (see lang.js). `dict` maps an exact English string to Chinese; `patterns` handle text with numbers and names;
 // strings of 6+ characters are also replaced inside longer text. English stays the source of truth: rule text, circuits and on-chain data are never changed.
@@ -1622,9 +1622,27 @@ window.TB_ZH = {
  "Your open cases are waiting on the other side.": "你的进行中案件正在等待对方。",
  "You have no open cases.": "你没有进行中的案件。",
  "A case is already open under this agreement:": "此协议下已有一个进行中的案件：",
+ "I've been paid": "我已收到付款",
+ "Tap once your fee has arrived, so both sides can see it. It is free and sends no transaction.": "费用到账后点一下，双方都能看到。免费，不会发送任何交易。",
+ "You confirmed you have been paid": "你已确认收到付款",
+ "Both sides see it on the case.": "双方都能在案件上看到。",
+ "Reviewer confirmed payment received": "审核人已确认收到付款",
+ "Checking whether the reviewer confirmed payment…": "正在检查审核人是否已确认收到付款…",
+ "Not confirmed by the reviewer yet. When they have been paid, they tap \"I've been paid\" on their case.": "审核人尚未确认。收到付款后，他们会在案件上点“我已收到付款”。",
+ "Reviewer's fee": "审核人费用",
+ "I'm the reviewer: I've been paid": "我是审核人：我已收到付款",
+ "Register a passkey": "注册通行密钥",
+ "Register it with my wallet": "用我的钱包注册",
+ "Someone made a passkey and asked you to register it, so they can use LGtie without a wallet. You pay the tiny network fee; nothing else changes hands.": "有人创建了通行密钥，请你帮忙注册，这样他们无需钱包就能使用 LGtie。你只需支付很少的网络费用，不涉及其他任何款项。",
+ "Send them a deal link. They read the rules and sign with the passkey on their phone: there is no code to copy, and no wallet for them.": "给他们发送交易链接。他们阅读规则，并用手机上的通行密钥签名：无需复制代码，也不需要钱包。",
+ "Pick another situation": "选择其他情形",
+ "Send this link to the person who registers you. They tap it and register you with one button and a tiny fee.": "把这个链接发给为你注册的人。他们点开链接，按一个按钮并支付很少的费用即可完成注册。",
+ "You pay the reviewer nothing.": "你无需向审核人支付任何费用。",
  "Version history": "版本历史"
 },
   patterns: [
+  [/^Registered as account #(\d+)\. Tell them they can now open My cases or set up their reviewer profile\.$/, "已注册为账户 #{1}。告诉对方现在可以打开“我的案件”或设置审核人资料。"],
+  [/^Already registered as account #(\d+)\.$/, "已注册为账户 #{1}。"],
   [/^Needs you now \((\d+)\)$/, "需要你处理（{1}）"],
   [/^Closed cases \((\d+)\)$/, "已结束的案件（{1}）"],
   [/^Showing account #(\d+) on this phone ·$/, "正在显示本手机上的账户 #{1} ·"],
@@ -3437,7 +3455,7 @@ MY POLICY:
         
         <p class="small mute">Your wallet proposes; the other party's wallet accepts. Nothing is held in escrow.</p>
         <div class="row"><button class="btn" id="prop" type="button">Propose the agreement</button><span id="msg" class="small"></span></div></div>
-      <div class="card"><h3>Your customer has no wallet?</h3><p class="small">Invite them by passkey instead: they approve with their fingerprint or face, and you submit it. <a href="#pk/agree">Invite a customer by passkey</a>.</p></div>
+      <div class="card"><h3>Your customer has no wallet?</h3><p class="small">Invite them by passkey instead: they approve with their fingerprint or face, and you submit it. <a href="#deal/warranty">Invite a customer by passkey</a>.</p></div>
       <div class="card"><h3>Look up an agreement</h3><div class="row"><input id="agn" type="number" min="1" placeholder="Agreement number" style="width:180px"><button class="btn ghost" id="aggo" type="button">Open</button></div><div id="recent" class="small mute"></div></div>`;
     $("#aggo").onclick = () => { const n = Number($("#agn").value); if (n) location.hash = "#agreement/" + n; };
     // The reviewer's identity line is added to the written terms, so it is part of what both sides fingerprint and accept.
@@ -4352,6 +4370,7 @@ MY POLICY:
     $("#dr-top").onclick = e => { e.preventDefault(); $("#dr-join").scrollIntoView({behavior: "smooth"}); };
     $("#dr-wallet").onclick = async () => { const m = $("#dr-wmsg"); try { if (!window.ethereum) { m.className = "small err"; m.textContent = "No wallet found in this browser. Use a passkey instead, or open this page in a wallet browser."; return; } const a = await window.ethereum.request({method: "eth_requestAccounts"}); if (a && a[0]) location.hash = "#reviewer/" + a[0]; } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || "The wallet did not connect."; } };
     const {list, reached} = await fetchListings(), stats = new Map();   // listings first; the chain record fills in when the cases have been read
+    if (!$("#dr-list") || !$("#dr-q")) return;   // the person left this page while the listings were loading
     const f = {text: "", avail: false, arr: ""}, draw = () => {
       const shown = arrange(list, stats, f);
       $("#dr-list").innerHTML = shown.length ? `<p class="small mute">${shown.length} reviewer${shown.length === 1 ? "" : "s"}${shown.length !== list.length ? " of " + list.length : ""}. Sorted by availability, then by cases decided.</p><div class="dirgrid">` + shown.map(p => listingHtml(p, stats.get(keyOf(p)), "view")).join("") + "</div>" : `<div class="card"><p>${list.length ? "No listed reviewer matches. Loosen the filters." : reached ? "Nobody has listed themselves yet." : "Could not reach the public relays, so listings cannot be shown right now. Try again in a moment."}</p></div>`;
@@ -5073,6 +5092,68 @@ MY POLICY:
   window.TB_BILLING = {page, info, status, ensureFee, before, feeNote, deployed, money};
 })();
 
+</script><script>/* paid.js */
+// "I've been paid": a reviewer confirms they received their fee for a case. Free and off-chain: the reviewer signs a short statement (with their passkey,
+// or their wallet if they use one), it is published to the public relays under a tag for that case, and every browser checks the signature against the
+// reviewer's keys before showing it. It records the reviewer's own word, nothing more: LGtie cannot see a bank transfer.
+(function () {
+  "use strict";
+  const K = window.TB_PK, CFG = window.TB_CONFIG, esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const N = () => window.TB_NOSTR, P = () => window.TB_PASSKEYS, R = () => window.TB_RID;
+  const isZero = a => !a || /^0x0+$/.test(String(a));
+  const who = r => (r.passkey && BigInt(r.passkey) > 0n) ? "passkey account #" + BigInt(r.passkey) : String(r.wallet).toLowerCase();
+  /// The exact text the reviewer signs. It names the case contract, the case, the reviewer and the fee terms, so it cannot be moved to another case.
+  const statement = (cases, id, r, terms) => ["LGTIE REVIEWER PAYMENT RECEIVED", "Case: #" + id, "Case contract: " + String(cases).toLowerCase(), "Reviewer: " + who(r), "Fee terms: " + (terms || "0x" + "0".repeat(64)), "I confirm I have received my fee for this case."].join("\n");
+  const digest = text => K.hex(K.keccak256(K.utf8(text)));
+  const tagOf = (cases, id) => "lgtie-paid-" + String(cases).toLowerCase().slice(2, 12) + "-" + id;
+  const LOCAL = (cases, id) => "lgtie.paid." + String(cases).toLowerCase() + "." + id;
+
+  /// Checks one confirmation for this case and reviewer. A passkey reviewer's signature must come from a key the account holds now; a wallet's must recover to it.
+  async function check(o, cases, id, r, terms) {
+    try {
+      const text = statement(cases, id, r, terms);
+      if (r.passkey && BigInt(r.passkey) > 0n) { const keys = await P().accountKeys(Number(r.passkey)), d = digest(text); for (const k of keys) if (await K.verifyAssertion(o.sig, k, d)) return true; return false; }
+      return R().recover(R().personalHash(text), o.sig).toLowerCase() === String(r.wallet).toLowerCase();
+    } catch (e) { return false; }
+  }
+  /// Finds a valid confirmation for this case's current reviewer: this device first, then the relays for a few seconds. Resolves {at} or null.
+  function find(cases, id, r, terms, ms = 3500) {
+    return new Promise(resolve => {
+      let done = false, stop = null; const finish = v => { if (done) return; done = true; try { stop && stop(); } catch (e) {} resolve(v); };
+      (async () => { try { const o = JSON.parse(localStorage.getItem(LOCAL(cases, id)) || "null"); if (o && await check(o, cases, id, r, terms)) finish({at: o.at}); } catch (e) {} })();
+      try { stop = N().listen(N().relaysConfigured(), {kinds: [N().KIND], "#t": [tagOf(cases, id)], limit: 10}, async ev => { try { const o = JSON.parse(ev.content); if (await check(o, cases, id, r, terms)) finish({at: o.at}); } catch (e) {} }); } catch (e) {}
+      setTimeout(() => finish(null), ms);
+    });
+  }
+  async function publish(cases, id, o) {
+    try { localStorage.setItem(LOCAL(cases, id), JSON.stringify(o)); } catch (e) {}
+    try {
+      const n = N(), sk = crypto.getRandomValues(new Uint8Array(32)), ev = {pubkey: n.pubkeyOf(sk), created_at: Math.floor(Date.now() / 1000), kind: n.KIND, tags: [["t", tagOf(cases, id)]], content: JSON.stringify(o)};
+      ev.id = await n.idOf(ev); ev.sig = await n.sign(n.unhex(ev.id), sk); return await n.publish(n.relaysConfigured(), ev);
+    } catch (e) { return 0; }
+  }
+  /// The reviewer confirms. `info` = {credentialId} for a passkey reviewer; a wallet reviewer signs with the connected wallet.
+  async function confirm(cases, id, r, terms, info) {
+    const text = statement(cases, id, r, terms), at = Math.floor(Date.now() / 1000); let sig;
+    if (r.passkey && BigInt(r.passkey) > 0n) sig = await window.TB_CARDS.sign(info || {}, digest(text));
+    else {
+      const me = (window.TB_WALLET.account() || await window.TB_WALLET.connect()).toLowerCase();
+      if (me !== String(r.wallet).toLowerCase()) throw new Error("This wallet is not the reviewer's wallet for this case.");
+      sig = await window.ethereum.request({method: "personal_sign", params: [K.hex(K.utf8(text)), me]});
+    }
+    const o = {sig, at}; if (!(await check(o, cases, id, r, terms))) throw new Error("That signature did not check out. Try again.");
+    return {n: await publish(cases, id, o), at};
+  }
+  const when = at => new Date(at * 1000).toLocaleDateString([], {dateStyle: "medium"});
+  /// Fills an element with the payment status of a case's reviewer. Text only, for case pages and cards.
+  function status(el, cases, id, r, terms) {
+    if (!el || isZero(r.wallet) && !(r.passkey && BigInt(r.passkey) > 0n)) return;
+    el.innerHTML = `<span class="small mute">Checking whether the reviewer confirmed payment…</span>`;
+    find(cases, id, r, terms).then(v => { if (el.isConnected) el.innerHTML = v ? `<span class="badge ok">Reviewer confirmed payment received</span> <span class="small mute">${esc(when(v.at))}</span>` : `<span class="small mute">Not confirmed by the reviewer yet. When they have been paid, they tap "I've been paid" on their case.</span>`; });
+  }
+  window.TB_PAID = {statement, confirm, find, status, check, tagOf};
+})();
+
 </script><script>/* passkeys.js */
 // Passkey parties: a customer with no wallet acts with a passkey (Face ID, fingerprint, PIN); anyone with a wallet relays the signed message.
 // Pages: #join (create a passkey), #mine (find my agreements and cases, check I control the account, sign), #relay/<pack> (send a signed
@@ -5229,7 +5310,7 @@ MY POLICY:
     if (!deployed()) { notDeployed("Get a passkey"); return; }
     const have = mine();
     main.innerHTML = `<h1>Use your fingerprint or face instead of a wallet</h1>
-      <p class="lede">Create a passkey in a few seconds. You will not need a wallet, a seed phrase or any crypto. Then give your sign-up code to the business that invited you. It identifies your passkey and contains nothing secret.</p>
+      <p class="lede">Create a passkey in a few seconds. You will not need a wallet, a seed phrase or any crypto. Then send the link you get to the person who registers you (the business, or anyone with a wallet). <b>Signing a deal link does all of this for you</b>, so you only need this page to become a reviewer.</p>
       <div class="card"><div class="row"><button class="btn" id="mk" type="button">Create my passkey</button><span id="jm" class="small"></span></div>
         <div id="out">${have ? claimView(have, true) : ""}</div></div>
       <div class="note">Your passkey stays on your device (and in your phone's or browser's password manager, if you use one). If you lose every device with it, you could lose access to your cases, so add a second device when you can. This page and its contracts are an unaudited prototype.</div>`;
@@ -5240,10 +5321,29 @@ MY POLICY:
     };
     if (have) bindClaim(have);
   }
-  const claimView = (c, existing) => `<p>${existing ? "A passkey already exists on this device." : "<b>Your passkey is ready.</b>"} Give this sign-up code to the business:</p><textarea id="claim" rows="3" readonly class="mono" style="min-height:70px">${esc(c.claim)}</textarea>
-    <div class="row"><button class="btn small" id="cpclaim" type="button">Copy sign-up code</button><span class="small mute">Read-back code for a phone or chat check: <b>${esc(fingerprint({x: BigInt(c.x), y: BigInt(c.y)}))}</b></span></div>
-    <p class="small mute">Next: once the business adds you, open <a href="#mine">My cases</a> to see and act on them.</p>`;
-  const bindClaim = c => { const b = $("#cpclaim"); if (b) b.onclick = e => copy(c.claim, e.target); };
+  const regLink = c => location.href.split("#")[0] + "#pk/register/" + c.claim;
+  const claimView = (c, existing) => `<p>${existing ? "A passkey already exists on this device." : "<b>Your passkey is ready.</b>"} Send this link to the person who registers you. They tap it and register you with one button and a tiny fee.</p>
+    <textarea id="reglink" rows="3" readonly style="min-height:70px">${esc("Please register my LGtie passkey: " + regLink(c))}</textarea>${window.TB_DEAL ? window.TB_DEAL.shareHtml("rg-share", "Please register my LGtie passkey: " + regLink(c), regLink(c)) : ""}
+    <p class="small mute">Read-back code, if they want to check it is you: <b>${esc(fingerprint({x: BigInt(c.x), y: BigInt(c.y)}))}</b>. Once you are registered, open <a href="#mine">My cases</a> or <a href="#reviewer/passkey">set up your reviewer profile</a>.</p>
+    <textarea id="claim" hidden readonly>${esc(c.claim)}</textarea>`;
+  const bindClaim = c => { if (window.TB_DEAL && $("#rg-share")) window.TB_DEAL.bindShare("rg-share", "Please register my LGtie passkey: " + regLink(c)); };
+  /// #pk/register/<passkey code>: someone with a wallet registers another person's passkey as an account. One button; the link carries the public key only.
+  async function pkRegister(code) {
+    if (!deployed()) { notDeployed("Register a passkey"); return; }
+    let c; try { c = parseClaim(code); } catch (e) { main.innerHTML = `<h1>Register a passkey</h1><p class="err">This link is damaged. Ask for a new one.</p>`; return; }
+    if (c.rpId && c.rpId !== location.hostname) { main.innerHTML = `<h1>Register a passkey</h1><p class="err">This passkey was made on another website (${esc(c.rpId)}), so it cannot be used here.</p>`; return; }
+    main.innerHTML = `<h1>Register a passkey</h1><p class="lede">Someone made a passkey and asked you to register it, so they can use LGtie without a wallet. You pay the tiny network fee; nothing else changes hands.</p>
+      <div class="card"><p class="small">Read-back code: <b>${esc(fingerprint({x: BigInt(c.x), y: BigInt(c.y)}))}</b> (ask them to read theirs to you if you want to be sure it is theirs).</p><div class="row"><button class="btn" id="rg-go" type="button" disabled>Register it with my wallet</button><span id="rg-m" class="small mute">Checking whether it is already registered…</span></div></div>`;
+    const known = Number(await readAccountByHandle(c.handleHash).catch(() => 0));
+    if (known) { $("#rg-m").innerHTML = `<span class="ok">Already registered as account #${known}.</span>`; $("#rg-go").hidden = true; return; }
+    $("#rg-m").textContent = ""; $("#rg-go").disabled = false;
+    $("#rg-go").onclick = async () => {
+      const m = $("#rg-m"); $("#rg-go").disabled = true; m.className = "small mute"; m.textContent = "Confirm in your wallet…";
+      try { await needWallet(); const rc = await W().send(V4().passkeys, enc("create", ["bytes32", K.KEY], [c.handleHash, [c.x, c.y, c.rpIdHash]])); const id = logTopic(rc, V4().passkeys) || Number(await readAccountByHandle(c.handleHash));
+        m.className = "small ok"; m.innerHTML = `✓ Registered as account #${id}. Tell them they can now open My cases or set up their reviewer profile.`; $("#rg-go").hidden = true; }
+      catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); $("#rg-go").disabled = false; }
+    };
+  }
 
   // ---------- #mine: find my agreements and cases, and sign ----------
   /// The passkey account this phone's passkey controls: the device offers its passkeys, the account is found by the handle, and the chain confirms the passkey really
@@ -5470,8 +5570,16 @@ MY POLICY:
       ${canDecide ? `<h4>Decide the questions they answered differently</h4><div class="qs">${P.questions.map((q, i) => dis[i] ? `<div class="q"><div class="t">${i + 1}. ${esc(q.text)}</div><div class="yn" data-i="${i}"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div></div>` : "").join("")}</div>
         <label class="field"><span>Your reasons, in plain words (at least 20 characters). Both sides can read them.</span><textarea class="rc-why" rows="4" maxlength="1000"></textarea></label>
         <label class="check"><input type="checkbox" class="rc-coi"> <span>I have no relationship with either side that I have not declared.</span></label><div class="row"><button class="btn" data-rc="decide" type="button">Sign my decision</button></div>` : ""}
-      <div class="rc-out"></div>`;
+      <div class="paidbox"></div><div class="rc-out"></div>`;
     ((c.status >= 2 && $("#cs-closed")) || $("#cs")).appendChild(div); div.id = "mc-" + c.id;
+    if (ready && !c.volunteer && window.TB_PAID) {
+      const pb = div.querySelector(".paidbox"), done = `<p class="small"><span class="badge ok">You confirmed you have been paid</span> Both sides see it on the case.</p>`;
+      window.TB_PAID.find(V4().cases, c.id, r, c.termsHash).then(v => {
+        if (v) { pb.innerHTML = done; return; }
+        pb.innerHTML = `<div class="row"><button class="btn small ghost" type="button" data-paid>I've been paid</button><span class="small mute">Tap once your fee has arrived, so both sides can see it. It is free and sends no transaction.</span></div>`;
+        pb.querySelector("[data-paid]").onclick = async e => { e.target.disabled = true; try { await window.TB_PAID.confirm(V4().cases, c.id, r, c.termsHash, {credentialId}); pb.innerHTML = done; } catch (x) { e.target.disabled = false; pb.insertAdjacentHTML("beforeend", `<p class="small err">${esc((x && x.message) || String(x))}</p>`); } };
+      });
+    }
     const out = div.querySelector(".rc-out"), paste = div.querySelector(".ap-paste"), check = div.querySelector(".ap-check"), vals = {};
     const verify = async () => { if (!paste) return true; const t = paste.value.trim(), ok = !!t && (await hashText(t)) === c.termsHash; if (check) { check.className = "ap-check small " + (t ? (ok ? "ok" : "err") : ""); check.textContent = t ? (ok ? "✓ These are the terms recorded on-chain." : "This text does not match the terms recorded on-chain.") : ""; } if (ok) await rememberTerms(t); return ok; };
     if (paste) { paste.oninput = verify; verify(); }
@@ -5502,9 +5610,10 @@ MY POLICY:
       ${c.status >= 1 ? `${chainNote(AQ)}<table class="ctab"><thead><tr><th>Question</th><th>You</th><th>Other side</th><th></th></tr></thead><tbody>${P.questions.map((q, i) => `<tr><td>${i + 1}. ${esc(q.text)}</td><td data-l="You">${AQ.all[i] ? "—" : yn((mySide ? fa : da)[i])}</td><td data-l="Other side">${AQ.all[i] ? "—" : yn((mySide ? da : fa)[i])}</td><td>${AQ.all[i] ? chainBadge(AQ, i) : c.status === 2 && dis[i] ? "Reviewer: " + yn(fin[i]) : dis[i] ? `<span class="badge warn">Disputed</span>` : `<span class="badge ok">Agreed</span>`}</td></tr>`).join("")}</tbody></table>` : ""}
       ${c.status === 2 ? `<div class="res nodec"><div class="big">${esc(P.results[c.result])}</div></div>` : ""}
       ${c.status === 0 && !myIn ? `<div class="qs"></div><div class="row"><button class="btn" data-act="answer" type="button" disabled>Review and sign my answers</button></div>` : c.status === 0 ? `<p class="small mute">You have answered. Waiting for the other side.</p>` : ""}
-      <div class="rvbox"></div>
+      <div class="rvbox"></div><p class="paidline"></p>
       <div class="evhead"><div><b>Evidence</b><div class="small mute">Photos, receipts or a written account</div></div>${c.status < 2 ? `<button class="btn small ghost plus" data-act="evidence" type="button">Add evidence</button>` : ""}</div><div class="evlist"></div><div class="act"></div>`;
     ((c.status >= 2 && $("#cs-closed")) || $("#cs")).appendChild(div); div.id = "mc-" + c.id;
+    if ((c.v8 && hasReviewer(c) && !c.volunteer && window.TB_PAID)) window.TB_PAID.status(div.querySelector(".paidline"), V4().cases, c.id, partyOf(c), c.termsHash);
     readEvidence(c.id).then(list => { if (list.length) div.querySelector(".evlist").innerHTML = list.map(e => `<p class="small">${esc(e.question === 255 ? "The whole case" : (e.question + 1) + ". " + (P.questions[e.question] ? P.questions[e.question].text.slice(0, 40) : ""))}: “${esc(e.note)}” <span class="mute">· ${e.passkey ? (e.passkey === BigInt(accountId) ? "you" : "passkey account #" + e.passkey) : short(e.by)} · <code>${e.hash.slice(0, 10)}…</code></span></p>`).join(""); }).catch(() => {});
     const evb = div.querySelector('[data-act="evidence"]');
     if (evb) evb.onclick = () => { const ebox = div.querySelector(".act"); ebox.innerHTML = evidenceForm(P, c.id, ""); bindEvidence(ebox, c.id, async e => {
@@ -5638,6 +5747,7 @@ MY POLICY:
   const logTopic = (rc, addr) => { const l = rc.logs.find(l => l.address.toLowerCase() === addr.toLowerCase() && l.topics.length > 1); return l ? Number(BigInt(l.topics[1])) : 0; };
   function pkAgree(prefill, dealPayload) {
     if (!deployed()) { notDeployed("Invite a customer by passkey"); return; }
+    if (!prefill) { main.innerHTML = `<h1>Invite a customer</h1><p class="lede">Send them a deal link. They read the rules and sign with the passkey on their phone: there is no code to copy, and no wallet for them.</p><div class="row"><a class="btn" href="#deal/warranty">Create a deal link</a><a class="btn ghost" href="#templates">Pick another situation</a></div>`; return; }
     main.innerHTML = `<h1>Invite a customer who has no wallet</h1>${dealPayload ? "" : `<div class="note"><b>Easier: send a deal link instead.</b> Your customer reads the rules and signs on their phone. There is no code to copy. <a class="btn small" href="#deal/warranty">Create a deal link</a></div>`}<p class="lede">Paste the sign-up code your customer created at <code>#join</code>. We register their passkey (a small network fee, paid by you) and propose an agreement to them. They accept with their fingerprint or face, and you submit it.</p>
       <div class="card formcard">
         <label class="field"><span>Customer's sign-up code</span><input id="cc" type="text" placeholder="lgtie1.…" autocomplete="off"><em class="small mute">The customer creates it at <b>#join</b> and sends it to you. It contains nothing secret.</em></label>
@@ -5725,7 +5835,7 @@ MY POLICY:
       <div class="card">${chainNote(AQ)}<table class="ctab"><thead><tr><th>Question</th><th>${blind ? "Side A" : "Opened the case"}</th><th>${blind ? "Side B" : "Other side"}</th><th></th></tr></thead><tbody>${P.questions.map((q, i) => `<tr><td>${i + 1}. ${esc(q.text)}</td><td data-l="${blind ? "Side A" : "Opener"}">${AQ.all[i] ? "—" : c.filerIn ? yn(fa[i]) : "…"}</td><td data-l="${blind ? "Side B" : "Other side"}">${AQ.all[i] ? "—" : c.deciderIn ? yn(da[i]) : "…"}</td><td>${AQ.all[i] ? chainBadge(AQ, i) : c.filerIn && c.deciderIn ? (dis[i] ? `<span class="badge warn">Disputed</span>` : `<span class="badge ok">Agreed</span>`) : ""}${c.status === 2 && dis[i] ? ` Reviewer: <b>${yn(fin[i])}</b>` : ""}</td></tr>`).join("")}</tbody></table></div>
       ${c.status === 2 ? `<div class="res static" role="status"><div class="big">${esc(P.results[c.result])}</div><div class="why">${esc(TB.run(P, fin).why || "")}</div>${reasons.length ? `<p class="small">Reviewer's reason: “${esc(reasons[reasons.length - 1].note)}”</p>` : ""}${RV.isReviewer(W().account(), cc) && RV.saved(CFG.chainId, V4().cases, id) ? `<div class="row">${RV.downloadLink(RV.saved(CFG.chainId, V4().cases, id), id)}<span class="small">Send this file to both sides. They can drop it on this page to check it matches the recorded fingerprint.</span></div>` : ""}</div>` : ""}
       <div class="card" style="padding:14px 28px"><table class="vt facts" style="margin:0"><tbody><tr><td>Reviewer</td><td>${!hasReviewer(c) ? "None agreed yet. The two sides choose one if they disagree." : (c.reviewerPasskey || 0n) > 0n ? `Passkey account #${c.reviewerPasskey} · <a href="#reviewer/pk${c.reviewerPasskey}">their profile and record</a>` : `<code>${short(c.reviewer)}</code> · <a href="#reviewer/${c.reviewer}">their record</a><br><span data-rid="${c.reviewer}"></span>`}</td></tr>
-        ${c.v8 && hasReviewer(c) ? `<tr><td>Appointment</td><td>${c.accepted ? "Accepted by the reviewer" : "Not accepted yet"}${c.volunteer ? " · volunteering, no fee" : ""}</td></tr>${c.termsHash !== ZERO32 ? `<tr><td>Fee terms</td><td>fingerprint <code>${c.termsHash.slice(0, 12)}…</code></td></tr>` : ""}` : ""}</tbody></table></div>
+        ${c.v8 && hasReviewer(c) ? `<tr><td>Appointment</td><td>${c.accepted ? "Accepted by the reviewer" : "Not accepted yet"}${c.volunteer ? " · volunteering, no fee" : ""}</td></tr>${c.termsHash !== ZERO32 ? `<tr><td>Fee terms</td><td>fingerprint <code>${c.termsHash.slice(0, 12)}…</code></td></tr>` : ""}` : ""}${(c.v8 && hasReviewer(c) && !c.volunteer && window.TB_PAID) ? `<tr><td>Reviewer's fee</td><td id="paidst"></td></tr>` : ""}</tbody></table></div>
       ${c.status === 0 ? `<p class="small mute">Answers due by ${when(c.answerBy)}.</p>` : c.status === 1 ? `<p class="small mute">The reviewer has until ${when(c.reviewBy)}. Reviewer ${c.reviewerAcked ? "has taken part" : "has not yet confirmed taking part"}.</p>` : ""}
       ${blind ? `<div class="note"><b>You are the reviewer, so names are hidden to reduce bias.</b> Side A opened the case and Side B is the other side. Addresses are still public on the blockchain; this only keeps them off the page you decide from. <button class="btn small ghost" id="shownames" type="button">Show addresses</button></div>` : ""}
       ${reasons.length ? `<div class="card" id="rvreasons"><h3>Reviewer's reasons</h3>${reasons.map(r => `<p>“${esc(r.note)}”</p><p class="small mute">The full written statement is kept by the reviewer. Its fingerprint is <code>${r.hash.slice(0, 18)}…</code>; drop the file you were sent below to check it is identical and to see which evidence it lists.</p>`).join("")}</div>` : c.status === 2 ? `<div class="note" id="rvreasons">The reviewer recorded no written reasons for this decision.</div>` : ""}
@@ -5738,6 +5848,8 @@ MY POLICY:
     const wal = $("#wal"), msg = $("#cmsg"), act = (fn, rerender) => async () => { try { await needWallet(); msg.className = "small mute"; msg.textContent = rerender === false ? "" : "Confirm in your wallet…"; await fn(); if (rerender !== false) await pkCase(id); } catch (e) { msg.className = "small err"; msg.textContent = (e && e.message) || String(e); } };
     wal.innerHTML = `<h3>Actions for a wallet</h3><p class="small mute">If you are the business, the reviewer or anyone closing an expired case, connect your wallet. A customer with a passkey acts at <a href="#mine">My cases</a>.</p><div class="row" id="wacts"></div><div id="ans"></div>${live && hasReviewer(c) && window.TB_ESCROW && window.TB_ESCROW.linkFor(id, V4().cases) && (c.termsHash !== ZERO32 || window.TB_ESCROW.namedOk()) ? `<p class="small">For the business: paying the reviewer's fee? ${window.TB_ESCROW.linkFor(id, V4().cases)}. It goes to the reviewer only if they decide, and comes back to you otherwise.</p>` : ""}`;
     const wacts = $("#wacts"), btn = (label, cls, fn, rerender) => { const b = document.createElement("button"); b.className = "btn small " + cls; b.type = "button"; b.textContent = label; b.onclick = act(fn, rerender); wacts.appendChild(b); };
+    if ($("#paidst")) window.TB_PAID.status($("#paidst"), V4().cases, id, partyOf(c), c.termsHash);
+    if ((c.v8 && hasReviewer(c) && !c.volunteer && window.TB_PAID) && !isZero(c.reviewer)) btn("I'm the reviewer: I've been paid", "ghost", async () => { await window.TB_PAID.confirm(V4().cases, id, partyOf(c), c.termsHash); });
     if (live) btn("Answer the questions", "ghost", async () => { $("#ans").innerHTML = answerForm(P, undefined, undefined, autoOf(c, nQ).all); bindAnswer(c, P, id); }, false);
     if (c.status === 1) btn("Decide as the reviewer", "ghost", async () => { if (!blind && RV.isReviewer(W().account(), cc) && namesFor2 !== Number(id)) { await pkCase(id, {review: true}); return; } $("#ans").innerHTML = answerForm(P, dis, window.TB_REVIEW.fields()); window.TB_REVIEW.bind($("#ans")); bindReview(P, dis, id, ev, c); }, false);
     if (live) btn("Add evidence", "ghost plus", async () => { $("#ans").innerHTML = evidenceForm(P, id); bindEvidence($("#ans"), id, async e => { msg.className = "small mute"; msg.textContent = "Confirm in your wallet…"; await W().send(V4().cases, enc("attachEvidence", ["uint256", "uint8", "bytes32", "string"], [Number(id), e.question, e.hash, e.note])); msg.className = "small ok"; msg.textContent = "✓ Recorded on X Layer."; }, () => { const b = document.createElement("button"); b.className = "btn small"; b.type = "button"; b.textContent = "Show the updated case"; b.onclick = () => pkCase(id); $("#evout").appendChild(b); }); }, false);
@@ -5779,7 +5891,7 @@ MY POLICY:
     };
   }
 
-  window.TB_PASSKEYS = {usage: async () => deployed() ? {agreements: [...(await scan(V4().agreements, readAgreement)), ...(await legacyAgreements())], cases: [...(await scan(V4().cases, readCase)), ...(await legacyCases())]} : null, inbox, all: pkAll, join, mine: mineView, relay, agree: pkAgree,  agreement: pkAgreement, case: pkCase, legacyCase: (id, tag) => { const e = eraOf(tag) || {addr: (CFG.v4 || {}).cases, ag: V2AG()}; LEGACY = {cases: e.addr, agreements: e.ag, agTag: regTag(e.ag)}; return pkCase(id); }, legacyAgreement: (id, tag) => { const ag = tag === "v7" ? (CFG.v7 || {}).agreements : V2AG(), e = OLDER().find(o => same(o.ag, ag)) || {addr: (CFG.v4 || {}).cases}; LEGACY = {cases: e.addr, agreements: ag, agTag: tag === "v7" ? "v7" : "v2"}; return pkAgreement(id); }, canCards, canAppointments, findAccount, accountKeys, myPasskey: mine, parseClaim, createPasskey, signAction, packBox};
+  window.TB_PASSKEYS = {usage: async () => deployed() ? {agreements: [...(await scan(V4().agreements, readAgreement)), ...(await legacyAgreements())], cases: [...(await scan(V4().cases, readCase)), ...(await legacyCases())]} : null, inbox, all: pkAll, join, mine: mineView, relay, agree: pkAgree,  agreement: pkAgreement, case: pkCase, legacyCase: (id, tag) => { const e = eraOf(tag) || {addr: (CFG.v4 || {}).cases, ag: V2AG()}; LEGACY = {cases: e.addr, agreements: e.ag, agTag: regTag(e.ag)}; return pkCase(id); }, legacyAgreement: (id, tag) => { const ag = tag === "v7" ? (CFG.v7 || {}).agreements : V2AG(), e = OLDER().find(o => same(o.ag, ag)) || {addr: (CFG.v4 || {}).cases}; LEGACY = {cases: e.addr, agreements: ag, agTag: tag === "v7" ? "v7" : "v2"}; return pkAgreement(id); }, canCards, canAppointments, register: pkRegister, findAccount, accountKeys, myPasskey: mine, parseClaim, createPasskey, signAction, packBox};
 })();
 
 </script><script>/* escrow.js */
@@ -5984,7 +6096,7 @@ MY POLICY:
         <h1>Settle disputes fairly, with rules everyone can see first.</h1>
         <p class="sub">A business publishes its rules before anything goes wrong. You both answer the same yes or no questions. Only the answers you disagree on go to a neutral person, and anyone can check the result.</p>
         <div class="cta"><a class="btn" href="#check/warranty">Try a claim check <span class="arr">→</span></a><a class="btn ghost" href="#case/1">See a real case</a></div>
-        <div class="quick" aria-label="Quick links"><b>Jump to</b><a href="#templates">Templates</a><a href="#build">Build a checker</a><a href="#agree">Make an agreement</a><a href="#pk/agree">Invite a customer</a><a href="#mine">My cases</a><a href="#join">Get a passkey</a><a href="#reviewer">See who decided cases</a><a href="#verify">Re-check a result</a></div>
+        <div class="quick" aria-label="Quick links"><b>Jump to</b><a href="#templates">Templates</a><a href="#build">Build a checker</a><a href="#agree">Make an agreement</a><a href="#deal/warranty">Invite a customer</a><a href="#mine">My cases</a><a href="#join">Get a passkey</a><a href="#reviewer">See who decided cases</a><a href="#verify">Re-check a result</a></div>
         <p class="small mute fine">Checking a claim needs no account and no wallet. LGtie never holds anyone's money.</p>
       </div>
       <div class="panel stage">${art("ember")}<div class="viz" id="heroviz" aria-label="A live simulation of the circuit"></div></div>
@@ -6176,7 +6288,6 @@ MY POLICY:
       ["publish", "Start from a template", "Second-hand sale, freelance work, rental deposit, bug bounty or warranty: try one in a minute.", "#templates", "See the templates"],
       ["publish", "Publish your rules", "Turn your policy into a claim check your customers can use.", "#build", "Open the builder"],
       ["invite", "Send a customer a deal link", "They read the rules and sign with the passkey on their phone. No code to copy and no wallet for them.", "#deal/warranty", "Create a deal link"],
-      ["invite", "Invite with a sign-up code", "If your customer already made a passkey and sent you their sign-up code.", "#pk/agree", "Use a code"],
       ["wallet", "Invite a customer with a wallet", "Propose an agreement that fixes the rules, the neutral person and the time limits.", "#agree", "Make an agreement"],
       ["cases", "Handle a case", "Open a dispute, answer the questions, or look one up by number.", "#case", "Go to cases"],
       ["records", "Inbox", "Customers who use a passkey send you their signed answers here. You review and submit them with one click.", "#inbox", "Open my inbox"],
@@ -6276,6 +6387,7 @@ MY POLICY:
     if (view === "mine") return window.TB_PASSKEYS.mine();
     if (view === "relay") return window.TB_PASSKEYS.relay(key || "");
     if (view === "inbox") return window.TB_PASSKEYS.inbox();
+    if (view === "pk" && key === "register") return window.TB_PASSKEYS.register(rest.join("/"));
     if (view === "pk") return key === "agree" ? window.TB_PASSKEYS.agree(rest[0] || "", rest[1] || "") : key === "agreement" ? window.TB_PASSKEYS.agreement(rest[0] || 1) : key === "cases" ? window.TB_PASSKEYS.all() : /^v[45678]case$/.test(key) ? window.TB_PASSKEYS.legacyCase(rest[0] || 1, key.slice(0, 2)) : /^v[27]agreement$/.test(key) ? window.TB_PASSKEYS.legacyAgreement(rest[0] || 1, key.slice(0, 2)) : key === "case" ? window.TB_PASSKEYS.case(rest[0] || 1, rest[1] === "decide") : window.TB_PASSKEYS.agree();
     if (view === "case") return key ? window.TB_CASES.view(key) : window.TB_CASES.list();
     if (view === "build") return window.TB_BUILD.build(key);

@@ -57,7 +57,7 @@ const b64u = o => Buffer.from(JSON.stringify(o)).toString("base64").replace(/\+/
 await as("", "#join"); await p.click("#mk");
 await until(async () => /^lgtie1\./.test(await p.$eval("#claim", e => e.value).catch(() => "")));
 const claim = await p.$eval("#claim", e => e.value);
-await as(BUSINESS, "#pk/agree"); await p.type("#cc", claim); await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.type("#terms", "Acme Laptops sales terms v1"); await p.click("#go");
+await as(BUSINESS, "#pk/agree/" + claim);   /* an invite link carries the code: nobody pastes it */ await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.type("#terms", "Acme Laptops sales terms v1"); await p.click("#go");
 ok("the business registers the customer and proposes", await until(async () => /^#pk\/agreement\/1$/.test(await p.evaluate(() => location.hash))), await T("#msg"));
 
 // ---- A. Notify-only mode: no relayer key. The bridge tells the webhook; the business still submits from #inbox.

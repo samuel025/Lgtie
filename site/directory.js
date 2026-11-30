@@ -123,6 +123,7 @@
     $("#dr-top").onclick = e => { e.preventDefault(); $("#dr-join").scrollIntoView({behavior: "smooth"}); };
     $("#dr-wallet").onclick = async () => { const m = $("#dr-wmsg"); try { if (!window.ethereum) { m.className = "small err"; m.textContent = "No wallet found in this browser. Use a passkey instead, or open this page in a wallet browser."; return; } const a = await window.ethereum.request({method: "eth_requestAccounts"}); if (a && a[0]) location.hash = "#reviewer/" + a[0]; } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || "The wallet did not connect."; } };
     const {list, reached} = await fetchListings(), stats = new Map();   // listings first; the chain record fills in when the cases have been read
+    if (!$("#dr-list") || !$("#dr-q")) return;   // the person left this page while the listings were loading
     const f = {text: "", avail: false, arr: ""}, draw = () => {
       const shown = arrange(list, stats, f);
       $("#dr-list").innerHTML = shown.length ? `<p class="small mute">${shown.length} reviewer${shown.length === 1 ? "" : "s"}${shown.length !== list.length ? " of " + list.length : ""}. Sorted by availability, then by cases decided.</p><div class="dirgrid">` + shown.map(p => listingHtml(p, stats.get(keyOf(p)), "view")).join("") + "</div>" : `<div class="card"><p>${list.length ? "No listed reviewer matches. Loosen the filters." : reached ? "Nobody has listed themselves yet." : "Could not reach the public relays, so listings cannot be shown right now. Try again in a moment."}</p></div>`;

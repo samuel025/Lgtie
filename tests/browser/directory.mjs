@@ -108,7 +108,7 @@ if (await dl.$("#dl-card") && await dl.$eval("#dl-card", e => e.checked)) await 
 await until(async () => !!(await dl.$("#dl-msg")));
 const link = (await dl.$eval("#dl-msg", e => e.value).catch(() => "")).split("\n").pop(), payload = link.includes("#") ? JSON.parse(Buffer.from(link.split("#")[1], "base64url").toString()) : {};
 ok("and it goes into the deal link as the named reviewer", (payload.v || "").toLowerCase() === ADDR.bola, link);
-const inv = await newPage(ADDR.chidi, KEYS.chidi); await inv.goto(BASE + "#pk/agree"); await inv.waitForSelector("#rv", {timeout: 30000});
+const inv = await newPage(ADDR.chidi, KEYS.chidi); await inv.goto(BASE + "#pk/agree/lgtie1.eyJ4IjoiMCJ9");   // the invite page now opens only from a link that carries a passkey await inv.waitForSelector("#rv", {timeout: 30000});
 await inv.$eval('[data-dirpick="#rv"]', e => e.click()); await inv.waitForSelector(`.modal [data-choose="${ADDR.amina}"]`); await inv.$eval(`[data-choose="${ADDR.amina}"]`, e => e.click());
 ok("on the invite page it fills the reviewer's address", await until(async () => (await inv.$eval("#rv", e => e.value)).toLowerCase() === ADDR.amina));
 
