@@ -89,7 +89,7 @@ ok("the finished card is saved on her phone", await until(async () => /Laptop re
 const rec = await wallet(finalLink.slice(finalLink.indexOf("#")));
 ok("anyone with a wallet can record the card", await until(async () => !!(await rec.$("#cd-rec"))), await T(rec, "main"));
 await click(rec, "#cd-rec");
-ok("it is recorded as agreement #1, already in force", await until(async () => /agreement #1/.test(await T(rec, "main"))), await T(rec, "main"));
+ok("it is recorded as agreement #1, already in force", await until(async () => /agreement #1/.test(await T(rec, "main")), 120000), await T(rec, "main"));   // about 30 s on a local fork
 await rec.close();
 const ag = await words(AG4, "get(uint256)", 1);
 ok("on-chain it is an agreement between two new passkey accounts with no wallets, accepted at once, with no reviewer", ag(0) === 0n && ag(1) > 0n && ag(2) === 0n && ag(3) > 0n && ag(10) > 0n && ag(6) === 0n);
@@ -127,7 +127,7 @@ ok("the reviewer is on the case and only Amina has approved", (c2(5) & ((1n << 1
 ok("the reviewer cannot decide yet", await (async () => { try { sh(`cast call ${CASES} "review(uint256,uint64)" 1 127 --from ${REVIEWER} --rpc-url ${ANVIL} 2>&1`); return false; } catch (e) { return /not accepted by both/.test(String(e.stdout || "") + String(e.stderr || "") + e.message); } })());
 await go(S.p, "#mine"); await click(S.p, "#find");
 ok("Samuel is asked to approve that reviewer", await until(async () => /proposed/.test(await T(S.p, "#cs")) && !!(await S.p.$('#cs [data-rv="approve"]'))), await T(S.p, "#cs"));
-ok("with a reviewer proposed it shows who they are, what the chain shows about them, and how the fee works (paid directly, not enforced)", await until(async () => /About 0x/.test(await T(S.p, "#cs .rv-info")) && /address only/.test(await T(S.p, "#cs .rv-info")) && /Agree who pays and how before the reviewer starts/.test(await T(S.p, "#cs .rv-info")) && /LGtie cannot enforce it/.test(await T(S.p, "#cs .rv-info"))), await T(S.p, "#cs .rv-info"));
+ok("with a reviewer proposed it shows who they are, what the chain shows about them, and how the fee works (paid directly, not enforced)", await until(async () => /About 0x/.test(await T(S.p, "#cs .rv-info")) && /address only/.test(await T(S.p, "#cs .rv-info")) && /Agree who pays and how before the reviewer starts/.test(await T(S.p, "#cs .rv-info")) && /LGtie cannot enforce it/.test(await T(S.p, "#cs .rv-info")), 120000), await T(S.p, "#cs .rv-info"));   // it reads every case on the chain: slow on a fork
 await click(S.p, '#cs [data-rv="approve"]');
 ok("he signs the approval", await until(async () => !!(await S.p.$("#cs .rv-out #cplink"))), await T(S.p, "#cs"));
 await submit(await S.p.$eval("#cs .rv-out #cplink", e => e.dataset.link));

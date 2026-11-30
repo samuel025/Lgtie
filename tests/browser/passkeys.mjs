@@ -80,7 +80,7 @@ await w(800);
 
 // ---- 5. Both sides answer. The business uses its wallet; Maya signs.
 ok("the case page shows the passkey customer as a side", /passkey account #1/.test(await T("main")));
-await clickText("#wacts button", "Answer the questions"); await w(300); await answers(-1); await p.click("#send");
+await until(async () => !!(await p.$("#wacts button"))); await clickText("#wacts button", "Answer the questions"); await w(300); await answers(-1); await p.click("#send");
 ok("the business's answers are recorded", await until(async () => /Waiting for answers/.test(await T("main")) && /Yes/.test(await T("tbody"))), await T("main"));
 await as("", "#mine"); await p.$eval("#find", e => e.click()); await until(async () => /controlled by your passkey/.test(await T("#fm")));
 await until(async () => !!(await p.$('[data-act="answer"]')));
@@ -155,7 +155,7 @@ await as(REVIEWER, "#pk/case/1/decide");
 ok("the decide link connects and opens the decision form by itself, in the blind view", await until(async () => !!(await p.$("#rv-one"))) && /names are hidden/.test(await T("main")), await T("main"));
 await shot("reviewer-form");
 await as(REVIEWER, "#pk/case/1");
-await clickText("#wacts button", "Decide as the reviewer"); await w(1500);
+await until(async () => !!(await p.$("#wacts button"))); await clickText("#wacts button", "Decide the disputed questions"); await w(1500);
 ok("the reviewer sees Side A and Side B instead of the parties", /names are hidden/.test(await T("main")) && /Side A opened the case/.test(await T("main")) && !(await p.$$eval("main tbody th, main .small", e => e.some(x => /Opened by/.test(x.innerText)))), await T("main"));
 ok("the decision form opened by itself after connecting", !!(await p.$("#rv-one")));
 await p.evaluate(() => document.querySelectorAll("#ans .yn").forEach(g => g.querySelector('button[data-v="1"]').click())); await p.click("#send");

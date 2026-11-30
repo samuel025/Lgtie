@@ -198,6 +198,10 @@
       el.innerHTML = `<h3>Before you accept: who will decide?</h3><p class="small mute">Looking for the reviewer's signed identity…</p>`;
       lookup(addr).then(p => { if (el.isConnected) el.innerHTML = consentHtml(addr, p); });
     }
+    for (const el of root.querySelectorAll("[data-ridpk]")) {   // a reviewer who uses a passkey: show their signed name instead of the account number
+      const id = el.getAttribute("data-ridpk"); if (!/^[1-9]\d{0,11}$/.test(id) || el.dataset.done) continue; el.dataset.done = "1";
+      lookupPk(id).then(p => { if (p && el.isConnected) el.innerHTML = `${nameHtml(p)} <span class="badge ok">signed identity</span>`; }).catch(() => {});
+    }
     for (const el of root.querySelectorAll("[data-rid]")) {
       const addr = el.getAttribute("data-rid"); if (!ADDR.test(addr) || el.dataset.done) continue; el.dataset.done = "1";
       el.innerHTML = `<span class="small mute">looking for a signed identity…</span>`;

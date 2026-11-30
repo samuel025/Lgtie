@@ -84,7 +84,7 @@ await w(2500);
 ok("a restart does not repeat the earlier notice", hooks("/biz").filter(b => /Accept agreement #1/.test(b.text)).length === 1, JSON.stringify(hooks("/biz")));
 await as(BUSINESS, "#pk/agreement/1"); await p.click("#acts button");
 await until(async () => /^#pk\/case\/1$/.test(await p.evaluate(() => location.hash)));
-await w(800); await clickText("#wacts button", "Answer the questions"); await w(300); await answers(-1); await p.click("#send");
+await w(800); await until(async () => !!(await p.$("#wacts button"))); await clickText("#wacts button", "Answer the questions"); await w(300); await answers(-1); await p.click("#send");
 ok("the business answers with its wallet", await until(async () => /Waiting for answers/.test(await T("main")) && /Yes/.test(await T("tbody"))), await T("main"));
 fs.writeFileSync("/tmp/lgtie-bridge-doc.txt", "receipt for the purchase");
 await as("", "#mine"); await p.$eval("#find", e => e.click()); await until(async () => !!(await p.$('[data-act="answer"]')));
