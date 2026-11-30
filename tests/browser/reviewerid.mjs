@@ -69,9 +69,9 @@ ok("another address still shows 'address only'", await until(async () => /addres
 // ---- 3. the agreement form finds the reviewer's identity by itself from the address: nothing to paste ----
 await c.goto(BASE + "#agree"); await c.waitForSelector("#rv", {timeout: 30000});
 ok("there is no box to paste a profile code into", !(await c.$("#rvp")));
-await c.type("#rv", OTHER);
-ok("an address with no signed identity is shown as 'address only', with a way to the directory", await until(async () => /address only/.test(await T(c, "#rvpmsg")) && /choose someone from the directory/.test(await T(c, "#rvpmsg"))), await T(c, "#rvpmsg"));
-await c.$eval("#rv", e => { e.value = ""; e.dispatchEvent(new Event("input")); }); await c.type("#rv", ACCT);
+await c.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, OTHER);
+ok("an address with no signed identity is shown as having no profile, with a way to the directory", await until(async () => /no profile/.test(await T(c, "#rvpmsg")) && /choose someone from the directory/.test(await T(c, "#rvpmsg"))), await T(c, "#rvpmsg"));
+await c.$eval("#rv", e => { e.value = ""; e.dispatchEvent(new Event("input")); }); await c.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, ACCT);
 ok("the reviewer's address alone brings up their signed identity and says it goes into the terms", await until(async () => /Amina Yusuf/.test(await T(c, "#rvpmsg")) && /signed identity/.test(await T(c, "#rvpmsg")) && /added to the written terms/.test(await T(c, "#rvpmsg"))), await T(c, "#rvpmsg"));
 
 // ---- 4. the wrong wallet cannot sign for this address ----

@@ -30,7 +30,7 @@ await p.goto(BASE); await p.evaluate(() => localStorage.setItem("acct", ""));
 const TERMS = "Acme Laptops sales terms, version 1: the warranty rules published as LGtie rule set 1 apply.";
 
 // ---- A. an agreement before any dispute
-await as(SHOP, "#agree"); await p.type("#cp", BUYER); await p.type("#rv", REV); await p.type("#terms", TERMS); await p.click("#prop");
+await as(SHOP, "#agree"); await p.type("#cp", BUYER); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REV); await p.type("#terms", TERMS); await p.click("#prop");
 ok("proposing an agreement opens its page", await until(async () => /^#agreement\/\d+$/.test(await p.evaluate(() => location.hash))), await T("#msg"));
 const hAg = await p.evaluate(() => location.hash), agId = hAg.split("/")[1];
 await until(async () => /Proposed, waiting for the other party/.test(await T("main")));

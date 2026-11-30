@@ -148,7 +148,14 @@
     loadCases().then(cases => { list.forEach(p => stats.set(keyOf(p), computeStats(cases, keyOf(p)))); if (bg.isConnected) draw(); });
   }
   /// A "Choose from the directory" button next to a reviewer-address input.
-  const pickButton = (inputSel, walletOnly) => `<button class="btn small ghost" type="button" data-dirpick="${esc(inputSel)}"${walletOnly ? ' data-walletonly="1"' : ""}>Choose from the directory</button>`;
+  const pickButton = (inputSel, walletOnly, label) => `<button class="btn small ghost" type="button" data-dirpick="${esc(inputSel)}"${walletOnly ? ' data-walletonly="1"' : ""}>${esc(label || "Choose from the directory")}</button>`;
+  /// The one way every form asks for a reviewer: choose from the directory first and see them by name; typing an address is the exception, folded away.
+  /// `whoId` is where the chosen person is shown. Call mountReviewerField(id, whoId) after the HTML is on the page; it returns the identity getter.
+  const reviewerField = (id, {walletOnly = false, label = "Neutral reviewer", optional = false, whoId} = {}) => `<div class="field rvfield"><span>${esc(label)}${optional ? " (optional)" : ""}</span>
+      <div id="${esc(whoId || id + "-who")}" class="rvwho small" aria-live="polite"></div>
+      <div class="row">${pickButton("#" + id, walletOnly, "Choose a reviewer")}${optional ? `<span class="small mute">or leave it: you choose one together if you ever disagree</span>` : ""}</div>
+      <details class="rvaddr"><summary class="small">Enter their ${walletOnly ? "address" : "address or account number"} instead</summary><input id="${esc(id)}" type="text" autocomplete="off" placeholder="${walletOnly ? "0x…" : "0x… or an account number such as 12"}"></details></div>`;
+  const mountReviewerField = (id, whoId, root) => { const r = root || document, i = r.querySelector("#" + id), o = r.querySelector("#" + (whoId || id + "-who")); return i && o && window.TB_RID ? window.TB_RID.autoIdentity(i, o) : () => ({line: ""}); };
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-dirpick]"); if (!b) return; e.preventDefault(); pick((addr, p) => { const inp = document.querySelector(b.dataset.dirpick); if (inp) { inp.value = addr; inp.dispatchEvent(new Event("input", {bubbles: true})); inp.dispatchEvent(new Event("change", {bubbles: true})); } }, {walletOnly: b.dataset.walletonly === "1"}); });
   /// For the screen where someone proposes a reviewer: what they said, and what the chain shows about this reviewer and the people involved.
   async function appointmentInfo(addr, partyKeys) {
@@ -167,5 +174,5 @@
     R().lookupPk(id, {fresh: true}).then(p => { const el = main.querySelector("#rpk-card"); if (el) el.innerHTML = p ? `<p style="font-size:18px;margin:0 0 4px">${R().nameHtml(p)} <span class="badge ok">signed by passkey account #${id}</span>${p.listed ? ` <span class="badge warn">self-listed · not checked by LGtie</span>` : ""}</p>${R().detailsHtml(p)}<p class="small">Public page ${R().link(p.url)}</p>` : `<p class="small"><span class="badge warn">account number only</span> This account has not published a signed profile.</p>`; });
     loadCases().then(cases => { const el = main.querySelector("#rpk-stats"); if (el) el.innerHTML = statsHtml(computeStats(cases, "pk:" + id)); }).catch(() => { const el = main.querySelector("#rpk-stats"); if (el) el.innerHTML = `<p class="err">X Layer could not be reached.</p>`; });
   }
-  window.TB_DIRECTORY = {recordPk, page, pick, pickButton, appointmentInfo, computeStats, priorWith, loadCases, fetchListings, partyKey};
+  window.TB_DIRECTORY = {recordPk, page, pick, pickButton, reviewerField, mountReviewerField, appointmentInfo, computeStats, priorWith, loadCases, fetchListings, partyKey};
 })();

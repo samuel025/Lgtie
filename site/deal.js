@@ -51,13 +51,13 @@
         <label class="field"><span>What is the deal about? (optional)</span><input id="dl-w" type="text" maxlength="${LIM.w}" autocomplete="off" placeholder="e.g. iPhone 12, 128GB, blue"></label>
         <div class="fgrid2"><label class="field"><span>Price (optional)</span><input id="dl-p" type="text" maxlength="${LIM.p}" autocomplete="off" placeholder="e.g. ₦250,000"></label>
           <label class="field"><span>Date (optional)</span><input id="dl-d" type="date"></label></div>
-        <label class="field"><span>Neutral reviewer's wallet address, if you already have someone in mind (optional)</span><input id="dl-v" type="text" maxlength="42" autocomplete="off" placeholder="0x… (leave empty to agree on one later)"></label>
-        ${window.TB_DIRECTORY ? `<div class="row">${window.TB_DIRECTORY.pickButton("#dl-v", true)}</div>` : ""}${CFG.escrow && CFG.escrow.address && Number(CFG.escrow.v || 1) >= 2 ? `<p class="small mute" style="margin-top:-4px">If there is a dispute, the reviewer's fee can be paid directly or held in an optional escrow, so they are paid only if they decide.</p>` : ""}
+        ${window.TB_DIRECTORY ? window.TB_DIRECTORY.reviewerField("dl-v", {walletOnly: true, optional: true, label: "Who decides if you disagree"}) : `<label class="field"><span>Neutral reviewer's address (optional)</span><input id="dl-v" type="text" maxlength="42" autocomplete="off" placeholder="0x…"></label>`}${CFG.escrow && CFG.escrow.address && Number(CFG.escrow.v || 1) >= 2 ? `<p class="small mute" style="margin-top:-4px">If there is a dispute, the business can hold the reviewer's fee in an optional escrow, so the reviewer is paid only if they decide.</p>` : ""}
         ${window.TB_CARDS && window.TB_CARDS.on() ? `<label class="check"><input type="checkbox" id="dl-card"> <span><b>Sign it with passkeys</b> (recommended). You both sign on your phones with your fingerprint or face. No wallet, no fee, and nothing goes on X Layer unless there is a dispute. <em class="mute" id="dl-cardnote"></em></span></label>` : ""}
-        <label class="field"><span>Rule set number, if you have published these rules on X Layer (optional)</span><input id="dl-r" type="number" min="1" step="1" placeholder="${CFG.published && CFG.published[k] ? "default: " + CFG.published[k].ruleSetId : "leave empty"}"></label></div>
+        <details class="small"><summary>More options</summary><label class="field"><span>Your own published rules (number), if you published your own version of these rules</span><input id="dl-r" type="number" min="1" step="1" placeholder="${CFG.published && CFG.published[k] ? "default: " + CFG.published[k].ruleSetId : "leave empty"}"></label></details></div>
       <div class="card" id="dl-out"></div>`;
+    if (window.TB_DIRECTORY) window.TB_DIRECTORY.mountReviewerField("dl-v");
     const val = id => $(id).value, build = () => ({t: val("#dl-t"), a: val("#dl-a"), b: val("#dl-b"), w: val("#dl-w"), p: val("#dl-p"), d: val("#dl-d"), r: Number(val("#dl-r")) || 0, v: val("#dl-v").trim(), k: wantCard() && kClaim ? kClaim : ""});
-    let edited = false, kClaim = "", cardPref = true;
+    let edited = false, kClaim = "", cardPref = true, stopWatch = null;
     try { const my = window.TB_PASSKEYS && window.TB_PASSKEYS.myPasskey && window.TB_PASSKEYS.myPasskey(); if (my && my.claim) kClaim = my.claim; } catch (e) {}   // a passkey already on this phone is reused
     const cardsOn = () => !!(window.TB_CARDS && window.TB_CARDS.on()), hasRule = () => !!ruleOf(clean({...baseOf(), k: ""})), wantCard = () => cardsOn() && !!$("#dl-card") && $("#dl-card").checked && hasRule();
     const baseOf = () => ({t: val("#dl-t"), a: val("#dl-a"), b: val("#dl-b"), w: val("#dl-w"), p: val("#dl-p"), d: val("#dl-d"), r: Number(val("#dl-r")) || 0, v: val("#dl-v").trim()});
@@ -77,7 +77,14 @@
         <h3>How it will look in the chat</h3>
         <div class="dealcard"><div class="dc-img" aria-hidden="true"><b>LGtie</b><span>${esc(info(d.t).title)}</span></div><div class="dc-txt"><b>${esc(info(d.t).title)}: agree the rules before any money moves</b><span>${esc(info(d.t).blurb)} ${nQ(d.t)} yes/no questions. Tap to read them.</span><em>${esc(location.host || "lgtie")}</em></div></div>
         <p class="small mute">The details (names, price, date) are inside the link after the <code>#</code>, so this page sends them nowhere. Anyone who gets the link can read them, so share it only with the person you mean. The picture and title chat apps show come from the rules, not from your details.</p>
-        <p class="small"><a href="${esc(link.replace(/^.*?#/, "#d/"))}">Open it as the other person will see it</a></p>`;
+        <p class="small"><a href="${esc(link.replace(/^.*?#/, "#d/"))}">Open it as the other person will see it</a></p>${d.k ? `<div class="note" id="dl-wait"><b>After you send it, there is nothing to wait for in the chat.</b> When ${d.b ? esc(d.b) : "they"} sign${d.b ? "s" : ""}, it shows up here by itself (and in <a href="#cards">My signed deals</a>), and you sign to finish.</div>` : ""}`;
+      if (stopWatch) { stopWatch(); stopWatch = null; }
+      if (d.k && window.TB_CARDS && window.TB_CARDS.watch) {
+        const pl = link.split("#")[1], who = d.b ? esc(d.b) : "They";
+        ["#dl-wa", "#dl-tg", "#dl-em", "#dl-cm", "#dl-cl", "#dl-sh"].forEach(sel => { const b = $(sel); if (b) b.addEventListener("click", () => window.TB_CARDS.remember(pl, "sent")); });
+        stopWatch = window.TB_CARDS.watch(pl, (C, st) => { const w = $("#dl-wait"); if (!w) return; window.TB_CARDS.remember(pl, "sent");
+          w.className = "note ok-note"; w.innerHTML = st.complete ? `<b>✓ Signed by both.</b> <a href="#card/${window.TB_CARDS.b64(C)}">Open the card</a>` : `<b>${who} signed.</b> Check it and sign to finish. <a class="btn small" id="dl-finish" href="#card/${window.TB_CARDS.b64(C)}">Sign to finish</a>`; });
+      }
       if ($("#dl-sw")) $("#dl-sw").onclick = e => { e.preventDefault(); cardPref = !cardPref; edited = false; render(); };
       const fit = () => { const m = $("#dl-msg"); m.style.height = "auto"; m.style.height = Math.max(150, m.scrollHeight + 4) + "px"; }; fit();
       $("#dl-msg").oninput = () => { edited = true; fit(); const t = $("#dl-msg").value; $("#dl-wa").href = "https://wa.me/?text=" + enc(t); $("#dl-tg").href = "https://t.me/share/url?url=" + enc(link) + "&text=" + enc(t.replace(link, "").trim()); $("#dl-em").href = "mailto:?subject=" + enc("Let's agree the rules first") + "&body=" + enc(t); };
@@ -117,9 +124,14 @@
         if (d.k && window.TB_CARDS && window.TB_CARDS.on()) {   // a signed card: sign now, with no wallet and no fee
           const r = await window.TB_CARDS.respond(d, payload, d.b), t2 = lang() === "zh" ? `${d.b ? "我是" + d.b + "。" : ""}我同意这些规则${d.w ? "（" + d.w + "）" : ""}，我已经签名。点这个链接你也签名就完成了：${r.link}`
             : `${d.b ? "This is " + d.b + ". " : ""}I agree to the rules${d.w ? " for " + d.w : ""} and I have signed. Tap to sign too and finish: ${r.link}`;
-          out.innerHTML = `<div class="note ok-note"><b>✓ You have signed with your passkey.</b> No wallet and no fee.</div><p class="small"><b>Next:</b> send this${d.a ? " to " + esc(d.a) : " back in the chat"}.</p><textarea id="dd-msg" rows="4" readonly>${esc(t2)}</textarea>${shareHtml("dd-share", t2, r.link)}
-            <p class="small"><b>Then:</b> when ${d.a ? esc(d.a) : "they"} sign too, you both have the finished card. It is saved on this phone (<a href="#cards">My signed deals</a>). Nothing is recorded on X Layer unless there is a dispute.</p>`;
-          bindShare("dd-share", t2); const m0 = $("#dd-msg"); m0.style.height = "auto"; m0.style.height = Math.max(110, m0.scrollHeight + 4) + "px"; goBtn.hidden = true; return;
+          const sa = d.a ? esc(d.a) : "the other person";
+          out.innerHTML = `<div class="note ok-note"><b>✓ You have signed with your passkey.</b> No wallet and no fee.</div><p class="small" id="dd-sent">Sending it to ${sa}…</p>
+            <p class="small" id="dd-wait"><b>Then:</b> when ${sa} signs too, the finished card appears here by itself and is saved on this phone (<a href="#cards">My signed deals</a>). Nothing is recorded on X Layer unless there is a dispute.</p>
+            <details id="dd-fb"><summary class="small">If ${sa} does not get it, send this message</summary><textarea id="dd-msg" rows="4" readonly>${esc(t2)}</textarea>${shareHtml("dd-share", t2, r.link)}</details>`;
+          bindShare("dd-share", t2); const m0 = $("#dd-msg"); m0.style.height = "auto"; m0.style.height = Math.max(110, m0.scrollHeight + 4) + "px"; goBtn.hidden = true;
+          r.sent.then(n => { const el = $("#dd-sent"); if (!el) return; if (n) el.innerHTML = `✓ Sent to ${sa} automatically. You do not need to send a message.`; else { el.innerHTML = `<b>Next:</b> send this message${d.a ? " to " + esc(d.a) : " back in the chat"}.`; $("#dd-fb").open = true; } });
+          const stop = window.TB_CARDS.watch(payload, (C, st) => { if (!st.complete) return; stop(); window.TB_CARDS.keep(C); window.TB_CARDS.forget(payload); const w = $("#dd-wait"); if (w) w.innerHTML = `<span class="ok">✓ <b>Signed by both.</b></span> <a href="#card/${window.TB_CARDS.b64(C)}">Open the finished card</a>`; });
+          return;
         }
         const P = window.TB_PASSKEYS, have = P.myPasskey && P.myPasskey(), info = have && have.claim ? have : await P.createPasskey(d.b || "LGtie deal");
         const link = appPage() + "#pk/agree/" + info.claim + "/" + payload;

@@ -4,6 +4,7 @@
 import puppeteer from "puppeteer-core";
 import fs from "node:fs";
 import { execSync } from "node:child_process";
+import { startRelay } from "./nostr-relay.mjs";
 const SITE = process.env.SITE || "/home/samuel/Documents/tiebreak", BASE = "http://localhost:8090/index.html", ANVIL = "http://127.0.0.1:8547";
 const sh = c => execSync(c, {encoding: "utf8", cwd: SITE, env: {...process.env, ETH_RPC_URL: ANVIL}}).trim();
 const rpc = async (method, params) => (await (await fetch(ANVIL, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({jsonrpc: "2.0", id: 1, method, params})})).json());
@@ -19,6 +20,7 @@ const edep = sh(`DEPLOYER=${OWNER} RPC_URL=${ANVIL} CONFIG=${CFGT} SIGNER_ARGS="
 const BILL = /LGtieBillingV2:\s+(0x[0-9a-fA-F]{40})/.exec(dep)[1], CASES = /TiebreakCaseV8:\s+(0x[0-9a-fA-F]{40})/.exec(dep)[1], AG4 = /v8: \{agreements: "(0x[0-9a-fA-F]{40})"/.exec(fs.readFileSync(CFGT, "utf8"))[1], cfg = fs.readFileSync(CFGT, "utf8").replace("https://rpc.xlayer.tech", ANVIL);
 const words = async (to, sig, ...args) => { const r = (await rpc("eth_call", [{to, data: sh(`cast calldata "${sig}" ${args.join(" ")}`)}, "latest"])).result.slice(2); return k => BigInt("0x" + r.slice(k * 64, k * 64 + 64)); };
 
+const relayLocal = startRelay(8098);   // signed cards and actions travel through this test relay
 const chrome = ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(p => fs.existsSync(p));
 const b = await puppeteer.launch({executablePath: chrome, args: ["--no-sandbox"]}), errs = [];
 let fails = 0; const ok = (n, c, x = "") => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " " + String(x).slice(0, 500))); if (!c) fails++; };
@@ -28,7 +30,7 @@ async function until(fn, ms = 40000) { const t = Date.now(); while (Date.now() -
 async function newPage(ctx, acct, authenticator) {
   const p = await ctx.newPage(); await p.setViewport({width: 1200, height: 1600}); p.on("pageerror", e => errs.push(e.message));
   await p.setRequestInterception(true); p.on("request", r => { if (r.url().endsWith("/config.js")) r.respond({status: 200, contentType: "application/javascript", body: cfg}); else r.continue(); });
-  await p.evaluateOnNewDocument((ANVIL, acct) => { try { localStorage.setItem("lgtie.lang", "en"); localStorage.setItem("acct", acct); localStorage.setItem("lgtie.inboxRelays", "[]"); } catch (e) {}
+  await p.evaluateOnNewDocument((ANVIL, acct) => { try { localStorage.setItem("lgtie.lang", "en"); localStorage.setItem("acct", acct); localStorage.setItem("lgtie.inboxRelays", JSON.stringify(["ws://127.0.0.1:8098"])); } catch (e) {}
     window.ethereum = {request: async ({method, params}) => {
       if (method === "eth_requestAccounts" || method === "eth_accounts") return [localStorage.getItem("acct")];
       if (method === "eth_chainId") return "0xc4"; if (method === "wallet_switchEthereumChain") return null;
@@ -270,4 +272,4 @@ const e3 = await words(ESC, "get(uint256)", 2);
 ok("on-chain: case 2, no terms fingerprint, 5 USDT held, payout = the reviewer's wallet", e3(0) === 2n && e3(3) === 0n && e3(5) === 5000000n && e3(6) === BigInt(REVIEWER));
 
 ok("no page errors", errs.length === 0, errs.join(" | "));
-await b.close(); console.log(fails ? fails + " FAILED" : "all passed"); process.exit(fails ? 1 : 0);
+await b.close(); console.log(fails ? fails + " FAILED" : "all passed"); try { relayLocal.close(); } catch (e) {} process.exit(fails ? 1 : 0);

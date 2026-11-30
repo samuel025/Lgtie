@@ -49,6 +49,45 @@
   const keep = C => { try { const all = saved(); all[digestOf(C)] = C; localStorage.setItem(STORE, JSON.stringify(all)); } catch (e) {} };
   const link = C => location.href.split("#")[0] + "#card/" + b64(C);
 
+  // ---------- delivery: signatures travel by themselves, so nobody has to send a reply message ----------
+  // A card is posted, encrypted, to the public relays under a tag derived from the deal link. Only someone who has the deal link can find or read it, which is
+  // exactly who can read the deal today. The chat message stays as a fallback, because relays can drop messages.
+  const chan = async payload => {
+    const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("lgtie-card-channel:" + payload)));
+    const t = new Uint8Array(await crypto.subtle.digest("SHA-256", K.concat([K.utf8("tag:"), b])));
+    return {tag: "lgtie-card-" + K.hex(t).slice(2, 34), key: await crypto.subtle.importKey("raw", b, "AES-GCM", false, ["encrypt", "decrypt"])};
+  };
+  async function post(C) {
+    try {
+      const N = window.TB_NOSTR; if (!N) return 0; const {tag, key} = await chan(C.d), iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, K.utf8(JSON.stringify(C)))), sk = crypto.getRandomValues(new Uint8Array(32));
+      const ev = {pubkey: N.pubkeyOf(sk), created_at: Math.floor(Date.now() / 1000), kind: N.KIND, tags: [["t", tag]], content: JSON.stringify({iv: K.b64u(iv), c: K.b64u(ct)})};
+      ev.id = await N.idOf(ev); ev.sig = await N.sign(N.unhex(ev.id), sk);
+      return await N.publish(N.relaysConfigured(), ev);
+    } catch (e) { return 0; }
+  }
+  /// Calls onCard(C, {signedByOther, complete}) for every card posted for this deal whose signatures check out. Returns a function that stops listening.
+  function watch(payload, onCard) {
+    let stop = null, closed = false;
+    chan(payload).then(({tag, key}) => {
+      const N = window.TB_NOSTR; if (closed || !N) return;
+      stop = N.listen(N.relaysConfigured(), {kinds: [N.KIND], "#t": [tag], limit: 20}, async ev => {
+        try {
+          const o = JSON.parse(ev.content), C = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: K.unb64u(o.iv)}, key, K.unb64u(o.c))));
+          if (!C || C.v !== 1 || C.d !== payload || !C.sb) return; const d = dealOf(C), dg = digestOf(C);
+          if (!(await verify(C.sb, C.k, dg))) return; const okA = C.sa ? await verify(C.sa, d.k, dg) : false; if (C.sa && !okA) return;
+          if (!closed) onCard(C, {complete: okA});
+        } catch (e) {}
+      });
+    }).catch(() => {});
+    return () => { closed = true; try { stop && stop(); } catch (e) {} };
+  }
+  // Deals this phone sent or signed and is still waiting on, so My signed deals can pick up the other side's signature by itself.
+  const PEND = "lgtie.cards.pending";
+  const pending = () => { try { return JSON.parse(localStorage.getItem(PEND) || "{}"); } catch { return {}; } };
+  const remember = (payload, role) => { try { const p = pending(); if (!p[payload]) { p[payload] = {role, at: Date.now()}; localStorage.setItem(PEND, JSON.stringify(p)); } } catch (e) {} };
+  const forget = payload => { try { const p = pending(); delete p[payload]; localStorage.setItem(PEND, JSON.stringify(p)); } catch (e) {} };
+
   // ---------- starting and answering (used by the deal pages) ----------
   /// The sender's passkey code for a deal link: the passkey already on this phone, or a new one.
   async function senderClaim() { const my = P().myPasskey(); return (my && my.claim) ? my.claim : (await P().createPasskey("LGtie deal")).claim; }
@@ -57,8 +96,9 @@
     const my = P().myPasskey(), info = (my && my.claim) ? my : await P().createPasskey(name || "LGtie deal");
     if (info.claim === d.k) throw new Error("This is your own deal link. Send it to the other person: they agree on their phone.");
     const C = {v: 1, d: payload, k: info.claim, t: await termsFor(d)};
-    C.sb = await sign(info, digestOf(C)); keep(C);
-    return {C, link: link(C), reused: !!(my && my.claim)};
+    C.sb = await sign(info, digestOf(C)); keep(C); remember(payload, "signed");
+    const sent = post(C);   // delivered to the sender by itself; the reply message is the fallback
+    return {C, link: link(C), reused: !!(my && my.claim), sent};
   }
 
   // ---------- reading the chain ----------
@@ -97,8 +137,9 @@
       const m = $("#cd-msg"); $("#cd-sign").disabled = true; m.className = "small mute"; m.textContent = "Follow your device's prompt…";
       try {
         const C2 = {...C, sa: await sign(my, digest)}; if (!(await verify(C2.sa, d.k, digest))) throw new Error("That signature did not check out. Try again.");
-        keep(C2); const l = link(C2), text = `Done: our agreement is signed. Tap to save your copy: ${l}`;
-        main.innerHTML = `<h1>Agreement card</h1><div class="note ok-note"><b>✓ Signed by both.</b> Send ${C.k ? (d.b ? esc(d.b) : "them") : "them"} the finished card so they have a copy too.</div><textarea id="cd-msgbox" rows="3" readonly>${esc(text)}</textarea>${D().shareHtml("cd-share", text, l)}<p class="small"><a href="#card/${b64(C2)}">Open the finished card</a></p>`;
+        keep(C2); forget(C2.d); const l = link(C2), text = `Done: our agreement is signed. Tap to save your copy: ${l}`, n = await post(C2);
+        main.innerHTML = `<h1>Agreement card</h1><div class="note ok-note"><b>✓ Signed by both.</b> ${n ? `${d.b ? esc(d.b) : "The other person"} gets the finished card on their phone by itself.` : `Send ${d.b ? esc(d.b) : "them"} the finished card so they have a copy too.`}</div>
+          ${n ? `<details><summary class="small">If ${d.b ? esc(d.b) : "they"} do not see it, send this message</summary>` : ""}<textarea id="cd-msgbox" rows="3" readonly>${esc(text)}</textarea>${D().shareHtml("cd-share", text, l)}${n ? "</details>" : ""}<p class="small"><a href="#card/${b64(C2)}">Open the finished card</a></p>`;
         D().bindShare("cd-share", text);
       } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); $("#cd-sign").disabled = false; }
     };
@@ -120,7 +161,20 @@
     if (!on()) { main.innerHTML = `<h1>My signed deals</h1><div class="note">Agreement cards are not available yet.</div>`; return; }
     const all = Object.values(saved()).filter(C => { try { digestOf(C); return !!(C.sa && C.sb); } catch { return false; } });
     main.innerHTML = `<h1>My signed deals</h1><p class="lede">Agreement cards saved on this phone. They stay here and are never uploaded. If you clear this browser's data, ask the other person to send the card again.</p><div id="cl">${all.length ? "" : `<p class="mute">None yet. A card appears here once you and the other person have both signed.</p>`}</div>`;
+    const waiting = Object.entries(pending()).filter(([pl]) => !all.some(C => C.d === pl));
+    if (waiting.length) {
+      $("#cl").insertAdjacentHTML("beforebegin", `<h2>Waiting for the other person</h2><div id="cw"></div>`);
+      for (const [pl, info] of waiting) {
+        const r = D().parseDeal(pl), d = r.deal; if (!d) continue; const el = document.createElement("div"); el.className = "card";
+        el.innerHTML = `<h3>${esc(d.w || window.TB.templateInfo(d.t).title)}</h3><p class="small">${info.role === "signed" ? `You signed. Waiting for ${d.a ? esc(d.a) : "the other person"} to sign.` : `Waiting for ${d.b ? esc(d.b) : "the other person"} to sign the deal you sent.`} This updates by itself.</p><div class="cw-act"></div>`;
+        $("#cw").appendChild(el);
+        watch(pl, (C, st) => {
+          if (st.complete) { keep(C); forget(pl); el.querySelector(".cw-act").innerHTML = `<p class="small ok">✓ Signed by both. <a href="#card/${b64(C)}">Open the card</a></p>`; }
+          else if (info.role === "sent") el.querySelector(".cw-act").innerHTML = `<p class="small"><b>${d.b ? esc(d.b) : "They"} signed.</b> <a class="btn small" href="#card/${b64(C)}">Sign to finish</a></p>`;
+        });
+      }
+    }
     for (const C of all.reverse()) { const d = dealOf(C); if (!d) continue; const id = await recorded(C); $("#cl").insertAdjacentHTML("beforeend", `<div class="card"><h3>${esc(d.w || window.TB.templateInfo(d.t).title)}</h3><p class="small">${d.a ? esc(d.a) + " and " : ""}${d.b ? esc(d.b) : "the other person"} · ${esc(window.TB.templateInfo(d.t).title)} · ${id ? `<span class="badge ok">Recorded as agreement #${id}</span>` : `<span class="badge">Not recorded (not needed unless there is a dispute)</span>`}</p><p><a class="btn small ghost" href="#card/${b64(C)}">Open</a></p></div>`); }
   }
-  window.TB_CARDS = {on, page, list, senderClaim, respond, digestOf, verify, sign, anchorData, link, keep};
+  window.TB_CARDS = {on, page, list, senderClaim, respond, digestOf, verify, sign, anchorData, link, keep, post, watch, remember, forget, b64};
 })();

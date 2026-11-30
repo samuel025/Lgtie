@@ -5,6 +5,7 @@
 import puppeteer from "puppeteer-core";
 import fs from "node:fs";
 import { execSync } from "node:child_process";
+import { startRelay } from "./nostr-relay.mjs";
 const SITE = process.env.SITE || "/home/samuel/Documents/tiebreak", BASE = "http://localhost:8090/index.html", ANVIL = "http://127.0.0.1:8547";
 const sh = c => execSync(c, {encoding: "utf8", cwd: SITE, env: {...process.env, ETH_RPC_URL: ANVIL}}).trim();
 const rpc = async (method, params) => (await (await fetch(ANVIL, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({jsonrpc: "2.0", id: 1, method, params})})).json());
@@ -18,6 +19,7 @@ const dep = sh(`CASE_FEE=0 DEPLOYER=${OWNER} RPC_URL=${ANVIL} CONFIG=${CFGT} SIG
 const BILL = /LGtieBillingV2:\s+(0x[0-9a-fA-F]{40})/.exec(dep)[1], CASES = /TiebreakCaseV8:\s+(0x[0-9a-fA-F]{40})/.exec(dep)[1], AG4 = /v8: \{agreements: "(0x[0-9a-fA-F]{40})"/.exec(fs.readFileSync(CFGT, "utf8"))[1], cfg = fs.readFileSync(CFGT, "utf8").replace("https://rpc.xlayer.tech", ANVIL);
 const words = async (to, sig, ...args) => { const r = (await rpc("eth_call", [{to, data: sh(`cast calldata "${sig}" ${args.join(" ")}`)}, "latest"])).result.slice(2); return k => BigInt("0x" + r.slice(k * 64, k * 64 + 64)); };
 
+const relayLocal = startRelay(8098);   // signed cards and actions travel through this test relay
 const chrome = ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(p => fs.existsSync(p));
 const b = await puppeteer.launch({executablePath: chrome, args: ["--no-sandbox"]}), errs = [];
 let fails = 0; const ok = (n, c, x = "") => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " " + String(x).slice(0, 500))); if (!c) fails++; };
@@ -27,7 +29,7 @@ async function until(fn, ms = 40000) { const t = Date.now(); while (Date.now() -
 async function newPage(ctx, acct, authenticator) {
   const p = await ctx.newPage(); await p.setViewport({width: 1200, height: 1600}); p.on("pageerror", e => errs.push(e.message));
   await p.setRequestInterception(true); p.on("request", r => { if (r.url().endsWith("/config.js")) r.respond({status: 200, contentType: "application/javascript", body: cfg}); else r.continue(); });
-  await p.evaluateOnNewDocument((ANVIL, acct) => { try { localStorage.setItem("lgtie.lang", "en"); localStorage.setItem("acct", acct); localStorage.setItem("lgtie.inboxRelays", "[]"); } catch (e) {}
+  await p.evaluateOnNewDocument((ANVIL, acct) => { try { localStorage.setItem("lgtie.lang", "en"); localStorage.setItem("acct", acct); localStorage.setItem("lgtie.inboxRelays", JSON.stringify(["ws://127.0.0.1:8098"])); } catch (e) {}
     window.ethereum = {request: async ({method, params}) => {
       if (method === "eth_requestAccounts" || method === "eth_accounts") return [localStorage.getItem("acct")];
       if (method === "eth_chainId") return "0xc4"; if (method === "wallet_switchEthereumChain") return null;
@@ -67,16 +69,20 @@ await click(A.p, "#dd-go");
 ok("one tap signs the card and gives her a reply to send", await until(async () => /I have signed/.test(await A.p.$eval("#dd-msg", e => e.value).catch(() => ""))), await T(A.p, "#dd-out"));
 const reply = await A.p.$eval("#dd-msg", e => e.value), replyLink = reply.split(": ").pop();
 ok("the reply is a card link and says nothing goes on X Layer unless there is a dispute", /#card\/[A-Za-z0-9_-]+$/.test(replyLink) && /Nothing is recorded on X Layer unless there is a dispute/.test(await T(A.p, "#dd-out")));
+ok("Amina is told it was sent to Samuel automatically, so she does not need to send a message", await until(async () => /Sent to Samuel automatically/.test(await T(A.p, "#dd-sent"))), await T(A.p, "#dd-out"));
+ok("Samuel's deal page, still open, shows by itself that Amina signed, with a button to finish", await until(async () => /Amina signed/.test(await T(S.p, "#dl-wait")) && !!(await S.p.$("#dl-finish"))), await T(S.p, "#dl-wait"));
 ok("nothing is on-chain: no wallet, no fee", read(AG4, "count()(uint256)") === String(AG0));
 
 // ---- 3. Samuel signs second; a stranger cannot take his place
 const st = STRANGER.p; await go(st, replyLink.slice(replyLink.indexOf("#")));
 ok("someone else opening the link sees it is waiting for Samuel and cannot sign", await until(async () => /waiting for Samuel to sign/.test(await T(st, "main"))) && !(await st.$("#cd-sign")), await T(st, "main"));
-await go(S.p, replyLink.slice(replyLink.indexOf("#")));
+await click(S.p, "#dl-finish");   // no reply message needed: the signature arrived by itself
 ok("Samuel sees Amina's signature checked, and his own turn", await until(async () => /Your turn/.test(await T(S.p, "main")) && !!(await S.p.$("#cd-sign"))), await T(S.p, "main"));
 ok("her signature shows as valid", /Amina[\s\S]*Signed/.test(await T(S.p, "main")));
 await click(S.p, "#cd-sign");
 ok("he signs and gets the finished card to send back", await until(async () => /our agreement is signed/.test(await S.p.$eval("#cd-msgbox", e => e.value).catch(() => ""))), await T(S.p, "main"));
+ok("Amina's page, still open, shows the finished card by itself", await until(async () => /Signed by both/.test(await T(A.p, "#dd-wait"))), await T(A.p, "#dd-wait"));
+ok("and Samuel is told it reached her by itself", /gets the finished card on their phone by itself/.test(await T(S.p, "main")), await T(S.p, "main"));
 const finalLink = (await S.p.$eval("#cd-msgbox", e => e.value)).split(": ").pop();
 ok("still nothing on-chain", read(AG4, "count()(uint256)") === String(AG0));
 
@@ -195,4 +201,4 @@ ok("the new billing contract has the case contract active and the no-delay door 
 const pr = await wallet("#pricing");
 ok("the pricing page uses the new billing contract and tells earlier subscribers to subscribe again", await until(async () => /subscribe again here/.test(await T(pr, "main"))), (await T(pr, "main")).slice(0, 300));
 ok("no page errors", errs.length === 0, errs.join(" | "));
-await b.close(); console.log(fails ? fails + " FAILED" : "all passed"); process.exit(fails ? 1 : 0);
+await b.close(); console.log(fails ? fails + " FAILED" : "all passed"); try { relayLocal.close(); } catch (e) {} process.exit(fails ? 1 : 0);

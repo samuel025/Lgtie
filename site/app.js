@@ -273,12 +273,13 @@
     ${window.TB_GFX.paths([
       ["publish", "Start from a template", "Second-hand sale, freelance work, rental deposit, bug bounty or warranty: try one in a minute.", "#templates", "See the templates"],
       ["publish", "Publish your rules", "Turn your policy into a claim check your customers can use.", "#build", "Open the builder"],
-      ["invite", "Invite a customer with no wallet", "They approve with their fingerprint or face. You send it in and pay the tiny fee.", "#pk/agree", "Invite by fingerprint"],
+      ["invite", "Send a customer a deal link", "They read the rules and sign with the passkey on their phone. No code to copy and no wallet for them.", "#deal/warranty", "Create a deal link"],
+      ["invite", "Invite with a sign-up code", "If your customer already made a passkey and sent you their sign-up code.", "#pk/agree", "Use a code"],
       ["wallet", "Invite a customer with a wallet", "Propose an agreement that fixes the rules, the neutral person and the time limits.", "#agree", "Make an agreement"],
       ["cases", "Handle a case", "Open a dispute, answer the questions, or look one up by number.", "#case", "Go to cases"],
-      ["records", "Inbox", "Fingerprint customers send you their signed answers here. You review and submit them with one click.", "#inbox", "Open my inbox"],
+      ["records", "Inbox", "Customers who use a passkey send you their signed answers here. You review and submit them with one click.", "#inbox", "Open my inbox"],
       ["dev", "Skip the inbox (optional)", "Run a small script of your own that sends a notice to Slack, Discord or Zapier and can submit for you.", "https://github.com/samuel025/Lgtie/tree/main/bridge", "See the bridge"],
-      ["cases", "Cases with fingerprint customers", "See the agreements and cases you opened with customers who use a passkey, and answer them.", "#pk/cases", "See passkey cases"],
+      ["cases", "Cases with passkey customers", "See the agreements and cases you opened with customers who use a passkey, and answer them.", "#pk/cases", "See passkey cases"],
       ["embed", "Put it on your website", "Add the claim check or the fingerprint sign-up with one line of code.", "embed-demo.html", "See a demo page"],
       ["records", "Find or become a reviewer", "Choose a neutral reviewer for your agreements, or list yourself as one, with a passkey and no wallet.", "#directory", "Open the directory"],
       ["records", "Reviewer records", "See who decided cases, and who did not decide in time.", "#reviewer", "See the records"],
@@ -309,7 +310,7 @@
       <tr><td>A side tries to stall by naming another reviewer</td><td>The other side must accept the new one, or the case ends as "no decision". The newer V4 contracts refuse a new reviewer under an agreement. The site hides the option for V3 cases.</td><td>Change the older V3 contract: a direct call to it still allows this (known limitation F1, fixed in V4).</td></tr>
       <tr><td>Someone is named reviewer without knowing</td><td>The record says "no decision in time" and notes that the reviewer's consent is not recorded.</td><td>Prove a reviewer agreed in the older V3 contract (known limitation F2). V4 records whether the reviewer ever took part. Ask them first.</td></tr>
       <tr><td>A file or note is leaked</td><td>Files are never uploaded. Only a fingerprint and a short note go on-chain.</td><td>Delete what is on-chain. Keep names and personal details out of notes.</td></tr>
-      <tr><td>A business registers a passkey account under a customer's identifier with its own key</td><td>The customer's page checks on-chain that her passkey controls the account and warns her not to use it if it does not.</td><td>Stop the registration itself. Ask the business to add your claim code again.</td></tr>
+      <tr><td>A business registers a passkey account under a customer's identifier with its own key</td><td>The customer's page checks on-chain that her passkey controls the account and warns her not to use it if it does not.</td><td>Stop the registration itself. Ask the business to add your sign-up code again.</td></tr>
       <tr><td>A customer loses every device with their passkey</td><td>A second passkey or a synced passkey (Apple, Google) can still act.</td><td>Recover access if none is left. Assisted recovery is not built yet.</td></tr>
       <tr><td>A photo or file is faked</td><td>A fingerprint shows the file is unchanged since it was recorded.</td><td>Show the file is genuine.</td></tr>
       <tr><td>A rule set points at a fake processor</td><td>The site only shows rule sets it knows and checks custom ones against the official processor.</td><td>Protect someone calling the older V3 contract directly (known limitation F4). V4 accepts only the official processor.</td></tr>

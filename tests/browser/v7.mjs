@@ -5,6 +5,7 @@
 import puppeteer from "puppeteer-core";
 import fs from "node:fs";
 import { execSync } from "node:child_process";
+import { startRelay } from "./nostr-relay.mjs";
 const SITE = process.env.SITE || "/home/samuel/Documents/tiebreak", BASE = "http://localhost:8090/index.html", ANVIL = "http://127.0.0.1:8547";
 const sh = c => execSync(c, {encoding: "utf8", cwd: SITE, env: {...process.env, ETH_RPC_URL: ANVIL}}).trim();
 const rpc = async (method, params) => (await (await fetch(ANVIL, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({jsonrpc: "2.0", id: 1, method, params})})).json());
@@ -19,6 +20,7 @@ const AG3 = /AgreementRegistryV3:\s+(0x[0-9a-fA-F]{40})/.exec(dep)[1], CASES = /
 const cfgText = fs.readFileSync(CFGT, "utf8"), PK = /v4: \{passkeys: "(0x[0-9a-fA-F]{40})"/.exec(cfgText)[1], cfg = cfgText.replace("https://rpc.xlayer.tech", ANVIL);
 const words = async (to, sig, ...args) => { const r = (await rpc("eth_call", [{to, data: sh(`cast calldata "${sig}" ${args.join(" ")}`)}, "latest"])).result.slice(2); return k => BigInt("0x" + r.slice(k * 64, k * 64 + 64)); };
 
+const relayLocal = startRelay(8098);   // signed cards and actions travel through this test relay
 const chrome = ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(p => fs.existsSync(p));
 const b = await puppeteer.launch({executablePath: chrome, args: ["--no-sandbox"]}), errs = [];
 let fails = 0; const ok = (n, c, x = "") => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " " + String(x).slice(0, 500))); if (!c) fails++; };
@@ -28,7 +30,7 @@ async function until(fn, ms = 40000) { const t = Date.now(); while (Date.now() -
 async function newPage(acct) {
   const p = await b.newPage(); await p.setViewport({width: 1200, height: 1500}); p.on("pageerror", e => errs.push(e.message));
   await p.setRequestInterception(true); p.on("request", r => { if (r.url().endsWith("/config.js")) r.respond({status: 200, contentType: "application/javascript", body: cfg}); else r.continue(); });
-  await p.evaluateOnNewDocument((ANVIL, acct) => { try { localStorage.setItem("lgtie.lang", "en"); localStorage.setItem("acct", acct); localStorage.setItem("lgtie.inboxRelays", "[]"); } catch (e) {}
+  await p.evaluateOnNewDocument((ANVIL, acct) => { try { localStorage.setItem("lgtie.lang", "en"); localStorage.setItem("acct", acct); localStorage.setItem("lgtie.inboxRelays", JSON.stringify(["ws://127.0.0.1:8098"])); } catch (e) {}
     window.ethereum = {request: async ({method, params}) => {
       if (method === "eth_requestAccounts" || method === "eth_accounts") return [localStorage.getItem("acct")];
       if (method === "eth_chainId") return "0xc4"; if (method === "wallet_switchEthereumChain") return null;
@@ -69,7 +71,7 @@ ok("the same link cannot be submitted twice: the page warns it would fail, and n
 // ---- 4. the other side (a wallet) accepts
 send(BUSINESS, AG3, "accept(uint256)", "1");
 await mayaGo("#mine"); await maya.click("#find");
-ok("Maya sees the agreement in force, proposed by 'you'", await until(async () => /Agreement #1/.test(await T(maya, "#ags")) && /In force/.test(await T(maya, "#ags")) && /Proposed by you/.test(await T(maya, "#ags"))), await T(maya, "#ags"));
+ok("Maya sees the agreement in force, proposed by 'you'", await until(async () => /Agreement #1/.test(await T(maya, "#ags")) && /In force/.test(await T(maya, "#ags")) && /Proposed by\s+you/i.test(await T(maya, "#ags"))), await T(maya, "#ags"));
 ok("the public agreement page names the passkey account as proposer", await (async () => { const v = await newPage(""); await v.goto(BASE + "#pk/agreement/1"); const good = await until(async () => /Proposed by\s+passkey account #/.test(await T(v, "main"))); await v.close(); return good; })());
 
 // ---- 5. she opens a dispute by signature; someone else submits
@@ -103,4 +105,4 @@ ok("the all-cases page lists the new agreements and the earlier ones", await unt
 const pr = await newPage(""); await pr.goto(BASE + "#pricing");
 ok("the pricing page uses the newest billing contract and mentions the earlier ones", await until(async () => /subscribe again here/.test(await T(pr, "main"))), (await T(pr, "main")).slice(0, 300));
 ok("no page errors", errs.length === 0, errs.join(" | "));
-await b.close(); console.log(fails ? fails + " FAILED" : "all passed"); process.exit(fails ? 1 : 0);
+await b.close(); console.log(fails ? fails + " FAILED" : "all passed"); try { relayLocal.close(); } catch (e) {} process.exit(fails ? 1 : 0);

@@ -279,13 +279,15 @@
   function autoIdentity(input, out) {
     let cur = {addr: "", p: null};
     const run = async () => {
-      const a = String(input.value || "").trim().toLowerCase();
-      if (!ADDR.test(a) || /^0x0+$/.test(a)) { cur = {addr: "", p: null}; out.innerHTML = ""; return; }
+      const raw = String(input.value || "").trim(), a = raw.toLowerCase(), pk = /^#?\s*([1-9]\d{0,11})$/.exec(raw);
+      if (!(ADDR.test(a) && !/^0x0+$/.test(a)) && !pk) { cur = {addr: "", p: null}; out.innerHTML = ""; return; }
       if (a === cur.addr) return; cur = {addr: a, p: null};
       out.innerHTML = `<span class="small mute">Looking up who this is…</span>`;
-      const p = await lookup(a).catch(() => null); if (cur.addr !== a) return; cur.p = p;
-      out.innerHTML = p ? `<span class="rid"><span>✓ ${nameHtml(p)} <span class="badge ok">signed identity</span></span><span class="small mute">${link(p.url)}${p.disclosure ? " · Disclosed relationships: " + esc(p.disclosure) : ""}</span><span class="small mute">Their name and disclosure are added to the written terms, so both sides agree to the same person.</span></span>`
-        : `<span class="badge warn">address only</span> <span class="small mute">No signed identity was found for this address, so the other side will only see an address. You can still continue, or <a href="#directory">choose someone from the directory</a>.</span>`;
+      const p = await (pk ? lookupPk(pk[1]) : lookup(a)).catch(() => null); if (cur.addr !== a) return; cur.p = p;
+      const who = pk ? "account #" + pk[1] : `<code>${esc(a.slice(0, 6) + "…" + a.slice(-4))}</code>`, rm = ` <a href="#" data-rvclear class="small">remove</a>`;
+      out.innerHTML = p ? `<span class="rid"><span>✓ ${nameHtml(p)} <span class="badge ok">signed identity</span>${rm}</span><span class="small mute">${who} · ${link(p.url)}${p.disclosure ? " · Disclosed relationships: " + esc(p.disclosure) : ""}</span><span class="small mute">Their name and disclosure are added to the written terms, so both sides agree to the same person.</span></span>`
+        : `<span class="badge warn">no profile</span> ${who}${rm} <span class="small mute">This reviewer has not published a signed profile, so the other side will only see ${pk ? "an account number" : "an address"}. You can still continue, or <a href="#directory">choose someone from the directory</a>.</span>`;
+      const x = out.querySelector("[data-rvclear]"); if (x) x.onclick = e => { e.preventDefault(); input.value = ""; input.dispatchEvent(new Event("input", {bubbles: true})); };
     };
     input.addEventListener("input", run); input.addEventListener("change", run); run();
     return () => cur.p ? {line: termsLine(cur.p)} : {line: ""};

@@ -101,9 +101,9 @@
     remember(info); return info;
   }
   function parseClaim(code) {
-    const m = /^lgtie1\.([A-Za-z0-9_-]+)$/.exec((code || "").trim()); if (!m) throw new Error("That is not a claim code. It starts with lgtie1.");
-    let o; try { o = JSON.parse(new TextDecoder().decode(K.unb64u(m[1]))); } catch { throw new Error("That claim code is damaged."); }
-    const h32 = v => /^0x[0-9a-f]{64}$/.test(v); if (!h32(o.x) || !h32(o.y) || !h32(o.rp) || !h32(o.h)) throw new Error("That claim code is incomplete.");
+    const m = /^lgtie1\.([A-Za-z0-9_-]+)$/.exec((code || "").trim()); if (!m) throw new Error("That is not a sign-up code. It starts with lgtie1.");
+    let o; try { o = JSON.parse(new TextDecoder().decode(K.unb64u(m[1]))); } catch { throw new Error("That sign-up code is damaged."); }
+    const h32 = v => /^0x[0-9a-f]{64}$/.test(v); if (!h32(o.x) || !h32(o.y) || !h32(o.rp) || !h32(o.h)) throw new Error("That sign-up code is incomplete.");
     return {x: BigInt(o.x), y: BigInt(o.y), rpIdHash: o.rp, handleHash: o.h, rpId: o.id || ""};
   }
   const fingerprint = c => K.keccak(K.concat([K.u256(c.x), K.u256(c.y)])).slice(2, 14).replace(/(.{4})/g, "$1 ").trim();
@@ -153,7 +153,7 @@
     if (!deployed()) { notDeployed("Get a passkey"); return; }
     const have = mine();
     main.innerHTML = `<h1>Use your fingerprint or face instead of a wallet</h1>
-      <p class="lede">Create a passkey in a few seconds. You will not need a wallet, a seed phrase or any crypto. Then give your claim code to the business that invited you. It identifies your passkey and contains nothing secret.</p>
+      <p class="lede">Create a passkey in a few seconds. You will not need a wallet, a seed phrase or any crypto. Then give your sign-up code to the business that invited you. It identifies your passkey and contains nothing secret.</p>
       <div class="card"><div class="row"><button class="btn" id="mk" type="button">Create my passkey</button><span id="jm" class="small"></span></div>
         <div id="out">${have ? claimView(have, true) : ""}</div></div>
       <div class="note">Your passkey stays on your device (and in your phone's or browser's password manager, if you use one). If you lose every device with it, you could lose access to your cases, so add a second device when you can. This page and its contracts are an unaudited prototype.</div>`;
@@ -164,8 +164,8 @@
     };
     if (have) bindClaim(have);
   }
-  const claimView = (c, existing) => `<p>${existing ? "A passkey already exists on this device." : "<b>Your passkey is ready.</b>"} Give this claim code to the business:</p><textarea id="claim" rows="3" readonly class="mono" style="min-height:70px">${esc(c.claim)}</textarea>
-    <div class="row"><button class="btn small" id="cpclaim" type="button">Copy claim code</button><span class="small mute">Read-back code for a phone or chat check: <b>${esc(fingerprint({x: BigInt(c.x), y: BigInt(c.y)}))}</b></span></div>
+  const claimView = (c, existing) => `<p>${existing ? "A passkey already exists on this device." : "<b>Your passkey is ready.</b>"} Give this sign-up code to the business:</p><textarea id="claim" rows="3" readonly class="mono" style="min-height:70px">${esc(c.claim)}</textarea>
+    <div class="row"><button class="btn small" id="cpclaim" type="button">Copy sign-up code</button><span class="small mute">Read-back code for a phone or chat check: <b>${esc(fingerprint({x: BigInt(c.x), y: BigInt(c.y)}))}</b></span></div>
     <p class="small mute">Next: once the business adds you, open <a href="#mine">My cases</a> to see and act on them.</p>`;
   const bindClaim = c => { const b = $("#cpclaim"); if (b) b.onclick = e => copy(c.claim, e.target); };
 
@@ -193,10 +193,10 @@
         const ch = rand(32), a = await navigator.credentials.get({publicKey: {challenge: ch, rpId: location.hostname, userVerification: "required", allowCredentials: []}});   // discoverable: the device offers its passkeys
         const handle = new Uint8Array(a.response.userHandle || []); if (!handle.length) throw new Error("This passkey carries no account handle.");
         const accountId = Number(await readAccountByHandle(K.keccak(handle)));
-        if (!accountId) { m.textContent = ""; $("#list").innerHTML = `<div class="note">No account is registered for this passkey yet. Give the business your claim code from <a href="#join">Get a passkey</a>.</div>`; return; }
+        if (!accountId) { m.textContent = ""; $("#list").innerHTML = `<div class="note">No account is registered for this passkey yet. Give the business your sign-up code from <a href="#join">Get a passkey</a>.</div>`; return; }
         const assertion = K.assertionTuple(new Uint8Array(a.response.authenticatorData), new TextDecoder().decode(a.response.clientDataJSON), new Uint8Array(a.response.signature));
         const r = words(await call(V4().passkeys, enc("isControlledBy", ["uint256", "bytes32", K.ASSERTION], [accountId, K.hex(ch), assertion])));
-        if (r[0] !== 1n) { m.textContent = ""; $("#list").innerHTML = `<div class="note"><b>Do not use this account.</b> An account was registered under your handle, but your passkey does not control it. Contact the business and ask them to add your claim code again.</div>`; return; }
+        if (r[0] !== 1n) { m.textContent = ""; $("#list").innerHTML = `<div class="note"><b>Do not use this account.</b> An account was registered under your handle, but your passkey does not control it. Contact the business and ask them to add your sign-up code again.</div>`; return; }
         m.className = "small ok"; m.textContent = `✓ Account #${accountId} is controlled by your passkey.`;
         const credentialId = K.b64u(new Uint8Array(a.rawId)); await renderMine(accountId, credentialId);
       } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); }
@@ -218,13 +218,13 @@
     const rules = Object.values(CFG.published || {}).map(v => v.ruleSetId); if (dealRule > 0 && !rules.includes(dealRule)) rules.push(dealRule);
     card.innerHTML = `<h3>Propose an agreement with my passkey</h3><p class="small mute">You sign every term with your passkey. Then someone with a wallet submits it and pays the small network fee: the other side, a friend, or a business. Nothing is sent from here.</p>
       <label class="field"><span>The other side: a wallet address, or a passkey account number</span><input id="pp-cp" type="text" autocomplete="off" placeholder="0x… or 12"></label>
-      <label class="field"><span>Neutral reviewer's wallet address</span><input id="pp-rv" type="text" autocomplete="off" placeholder="0x… (neither of you)"><em class="small mute">The person you both accept to decide only the questions you disagree on.</em></label>
-      <div class="fgrid"><label class="field"><span>Rules</span><select id="pp-rs">${rules.map(r => `<option value="${r}"${r === (dealRule || rules[0]) ? " selected" : ""}>Rule set #${r}</option>`).join("")}</select></label>
+      ${window.TB_DIRECTORY ? window.TB_DIRECTORY.reviewerField("pp-rv", {walletOnly: true}) : `<label class="field"><span>Neutral reviewer's address</span><input id="pp-rv" type="text" autocomplete="off" placeholder="0x…"></label>`}
+      <div class="fgrid"><label class="field"><span>Rules</span><select id="pp-rs">${rules.map(r => `<option value="${r}"${r === (dealRule || rules[0]) ? " selected" : ""}>${esc((policyOf(r) || {}).name || "Rules #" + r)}</option>`).join("")}</select></label>
         <label class="field"><span>Time to answer</span><select id="pp-aw"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option></select></label>
         <label class="field"><span>Time for the reviewer</span><select id="pp-rw"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option></select></label></div>
       <label class="field"><span>Written terms (optional)</span><textarea id="pp-terms" rows="3" placeholder="Only a fingerprint of this text goes on-chain"></textarea></label>
       <div class="row"><button class="btn" id="pp-go" type="button">Sign the proposal with my passkey</button></div><p id="pp-msg" class="small"></p><div id="pp-out"></div>`;
-    card.querySelector("#pp-terms").value = dealTerms;
+    card.querySelector("#pp-terms").value = dealTerms; if (window.TB_DIRECTORY) window.TB_DIRECTORY.mountReviewerField("pp-rv", null, card);
     card.querySelector("#pp-go").onclick = async () => {
       const msg = card.querySelector("#pp-msg"), say = (t, c) => { msg.className = "small " + (c || "mute"); msg.textContent = t; };
       try {
@@ -232,7 +232,7 @@
         const cp = isAddr(v) ? {w: v, p: 0} : /^[0-9]+$/.test(v) && Number(v) > 0 ? {w: ZERO, p: Number(v)} : null;
         if (!cp) throw new Error("Enter the other side's wallet address (0x…) or their passkey account number.");
         if (cp.p === Number(accountId)) throw new Error("The other side has to be someone else.");
-        if (!isAddr(rv) || isRealAddr(rv) === false) throw new Error("Enter the reviewer's wallet address."); if (cp.w.toLowerCase() === rv.toLowerCase()) throw new Error("The reviewer cannot be one of the two sides.");
+        if (!isAddr(rv) || isRealAddr(rv) === false) throw new Error("Choose a reviewer first (the people both sides accept to decide what you disagree on)."); if (cp.w.toLowerCase() === rv.toLowerCase()) throw new Error("The reviewer cannot be one of the two sides.");
         const terms = card.querySelector("#pp-terms").value.trim(), th = terms ? await hashText(terms) : "0x" + "0".repeat(64), rs = Number(card.querySelector("#pp-rs").value), aw = Number(card.querySelector("#pp-aw").value) * DAY, rw = Number(card.querySelector("#pp-rw").value) * DAY;
         say("Follow your device's prompt…");
         const payloadHash = K.payload.propose({proposerPasskey: accountId, counterpartyWallet: cp.w, counterpartyPasskey: cp.p, ruleSetId: rs, termsHash: th, reviewer: rv, answerWindow: aw, reviewWindow: rw});
@@ -313,17 +313,17 @@
   /// A case whose agreement named the reviewer: the reviewer cannot change, so there is nothing to appoint, but the fee still has to be paid somehow.
   function feeBox(div, c) {
     const box = div.querySelector(".rvbox"), link = window.TB_ESCROW && window.TB_ESCROW.namedOk() ? window.TB_ESCROW.linkFor(c.id, V4().cases) : ""; if (!box) return;
-    box.innerHTML = `<div class="note"><b>Reviewer:</b> ${esc(whoIs(partyOf(c)))}, named in your agreement. If they charge a fee, pay it directly${link ? `, or hold it in escrow so it is paid only if they decide and refunded otherwise` : ""}.</div>${link ? `<div class="row"><a class="btn small ghost" href="#escrow/${c.id}">Hold the reviewer's fee in escrow (optional)</a></div>` : ""}`;
+    box.innerHTML = `<div class="note"><b>Reviewer:</b> ${esc(whoIs(partyOf(c)))}, named in your agreement. If they charge a fee, the business pays it${link ? `, either directly or through an escrow that pays the reviewer only if they decide (and returns it to the business otherwise)` : " directly"}.</div>${link ? `<div class="row"><a class="btn small ghost" href="#escrow/${c.id}">Hold the reviewer's fee in escrow (optional)</a></div>` : ""}`;
   }
   /// The sides' view of the appointment: propose a reviewer with fee terms, approve exactly the reviewer and terms proposed, see where it stands.
   function appointmentBox(div, c, accountId, credentialId, asFiler) {
     const box = div.querySelector(".rvbox"); if (!box) return;
     const has = hasReviewer(c), r = partyOf(c), myOk = asFiler ? c.filerOk : c.deciderOk, otherOk = asFiler ? c.deciderOk : c.filerOk, both = has && myOk && otherOk, locked = c.accepted && c.acceptRequired, termsKnown = c.termsHash !== ZERO32;
     const inId = "ap-rv-" + c.id, form = () => `<details${has ? "" : " open"}><summary class="small"><b>${has ? "Propose someone else or different terms" : "Propose a reviewer"}</b></summary>
-      <label class="field"><span>The reviewer: a wallet address (0x…) or a passkey account number</span><input id="${inId}" type="text" autocomplete="off" placeholder="0x… or 12"></label>${window.TB_DIRECTORY ? `<div class="row">${window.TB_DIRECTORY.pickButton("#" + inId)}</div>` : ""}
+      ${window.TB_DIRECTORY ? window.TB_DIRECTORY.reviewerField(inId, {label: "The reviewer"}) : `<label class="field"><span>The reviewer: an address (0x…) or an account number</span><input id="${inId}" type="text" autocomplete="off" placeholder="0x… or 12"></label>`}
       <div class="fgrid2"><label class="field"><span>Who pays the reviewer</span><select class="ap-arr"><option value="split">Split between the two sides</option><option value="sponsored">Paid by the business</option><option value="volunteer">Volunteer: no fee</option></select></label><label class="field"><span>Amount (optional)</span><input class="ap-amt" type="text" maxlength="40" placeholder="For example: 20 USDT"></label></div>
       <label class="field"><span>How it is paid (optional)</span><input class="ap-how" type="text" maxlength="80" placeholder="For example: USDT to their wallet, or bank transfer"></label>
-      ${CFG.escrow && CFG.escrow.address ? `<label class="check"><input type="checkbox" class="ap-esc"> <span><b>Hold the fee in escrow</b> (optional, beta). A contract with no owner keeps it until the case ends: the reviewer is paid only if they decide, otherwise everyone gets their money back. Set it up after proposing.</span></label>` : ""}
+      ${CFG.escrow && CFG.escrow.address ? `<label class="check"><input type="checkbox" class="ap-esc"> <span><b>Hold the fee in escrow</b> (optional, beta). The business puts the fee in; a contract with no owner keeps it until the case ends. The reviewer is paid only if they decide, otherwise the business gets it back. Set it up after proposing.</span></label>` : ""}
       <div class="row"><button class="btn small ghost" data-ap="propose" type="button">Propose and sign</button></div></details>`;
     const status = both ? (c.accepted ? `<b>Agreed:</b> ${esc(whoIs(r))} accepted the appointment and can decide.` : `<b>Both sides approved ${esc(whoIs(r))}.</b> Waiting for them to accept (they confirm payment, or that they volunteer).`)
       : !has ? "No reviewer yet. If you and the other side answer any question differently, you must agree on a neutral person to decide it. The reviewer can use a passkey and does not need a wallet."
@@ -333,6 +333,8 @@
       ${has && !myOk && !locked ? `<div class="card"><p class="small">${termsKnown ? "Paste the terms text you were sent. It must match what is recorded, or you cannot approve." : "No fee terms were recorded for this appointment."}</p>${termsKnown ? `<textarea class="ap-paste" rows="5" style="width:100%" placeholder="LGtie reviewer appointment…">${esc(text)}</textarea><p class="small ap-check"></p>` : ""}<div class="row"><button class="btn small" data-ap="approve" type="button">Approve ${esc(whoIs(r))} and these terms</button></div></div>` : ""}
       ${locked ? `<p class="small mute">The reviewer has accepted, so this appointment is locked. Only they can step down.</p>` : form()}<div class="rv-out"></div><div class="rv-info"></div>${has && window.TB_ESCROW ? `<p>${window.TB_ESCROW.linkFor(c.id, V4().cases)}</p>` : ""}`;
     const out = box.querySelector(".rv-out"), run = async fn => { try { out.innerHTML = `<p class="small mute">Follow your device's prompt…</p>`; out.innerHTML = await fn(); const cp = out.querySelector("#cplink"); if (cp) cp.onclick = e => copy(cp.dataset.link, e.target); const ct = out.querySelector("#apcopy"); if (ct) ct.onclick = e => copy(ct.dataset.text, e.target); } catch (e) { out.innerHTML = `<p class="small err">${esc((e && e.message) || String(e))}</p>`; } };
+    if (window.TB_DIRECTORY && box.querySelector("#" + inId)) window.TB_DIRECTORY.mountReviewerField(inId, null, box);
+    const esc0 = box.querySelector(".ap-esc"); if (esc0) esc0.onchange = () => { if (esc0.checked) box.querySelector(".ap-arr").value = "sponsored"; };   // the business pays an escrowed fee
     const paste = box.querySelector(".ap-paste"), check = box.querySelector(".ap-check");
     const verifyPaste = async () => { if (!paste) return true; const t = paste.value.trim(), ok = !!t && (await hashText(t)) === c.termsHash; if (check) { check.className = "ap-check small " + (t ? (ok ? "ok" : "err") : ""); check.textContent = t ? (ok ? "✓ These are the terms recorded on-chain." : "This text does not match the terms recorded on-chain.") : ""; } if (ok) await rememberTerms(t); return ok; };
     if (paste) { paste.oninput = verifyPaste; verifyPaste(); }
@@ -532,18 +534,18 @@
   const logTopic = (rc, addr) => { const l = rc.logs.find(l => l.address.toLowerCase() === addr.toLowerCase() && l.topics.length > 1); return l ? Number(BigInt(l.topics[1])) : 0; };
   function pkAgree(prefill, dealPayload) {
     if (!deployed()) { notDeployed("Invite a customer by passkey"); return; }
-    main.innerHTML = `<h1>Invite a customer who has no wallet</h1><p class="lede">Paste the claim code your customer created at <code>#join</code>. We register their passkey (a small network fee, paid by you) and propose an agreement to them. They accept with their fingerprint or face, and you submit it.</p>
+    main.innerHTML = `<h1>Invite a customer who has no wallet</h1>${dealPayload ? "" : `<div class="note"><b>Easier: send a deal link instead.</b> Your customer reads the rules and signs on their phone. There is no code to copy. <a class="btn small" href="#deal/warranty">Create a deal link</a></div>`}<p class="lede">Paste the sign-up code your customer created at <code>#join</code>. We register their passkey (a small network fee, paid by you) and propose an agreement to them. They accept with their fingerprint or face, and you submit it.</p>
       <div class="card formcard">
-        <label class="field"><span>Customer's claim code</span><input id="cc" type="text" placeholder="lgtie1.…" autocomplete="off"><em class="small mute">The customer creates it at <b>#join</b> and sends it to you. It contains nothing secret.</em></label>
-        <label class="field"><span>Neutral reviewer's address</span><input id="rv" type="text" placeholder="0x… (not you)" autocomplete="off"><em class="small mute">The person both sides accept to decide only the questions they disagree on.</em></label>
-        ${window.TB_DIRECTORY ? `<div class="row">${window.TB_DIRECTORY.pickButton("#rv", true)}</div>` : ""}
+        <label class="field"><span>Customer's sign-up code</span><input id="cc" type="text" placeholder="lgtie1.…" autocomplete="off"><em class="small mute">The customer creates it at <b>#join</b> and sends it to you. It contains nothing secret.</em></label>
+        ${window.TB_DIRECTORY ? window.TB_DIRECTORY.reviewerField("rv", {walletOnly: true, whoId: "rvpmsg"}) : `<label class="field"><span>Neutral reviewer's address</span><input id="rv" type="text" placeholder="0x…" autocomplete="off"></label><div id="rvpmsg" class="small"></div>`}
+        <p class="small mute" style="margin-top:-6px">The person both sides accept to decide only the questions they disagree on.</p>
         <div class="fgrid">
           <label class="field"><span>Rules</span><select id="rs"><option value="1">Warranty claims (published)</option></select></label>
           <label class="field"><span>Time to answer</span><select id="aw"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option></select></label>
           <label class="field"><span>Time for the reviewer</span><select id="rw"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option></select></label>
         </div>
         <label class="field"><span>Written terms (optional)</span><textarea id="terms" rows="3" placeholder="Only a fingerprint of this text goes on-chain"></textarea></label>
-        <div id="rvpmsg" class="small" aria-live="polite"></div>
+
         <div class="row"><button class="btn" id="go" type="button">Register the customer and propose</button></div><p id="msg" class="small"></p></div>`;
     if (prefill) $("#cc").value = prefill;
     // a deal link's payload fills in the written terms and the rules, and says what this is for
@@ -553,11 +555,11 @@
     try { const t = sessionStorage.getItem("lgtie.dealTerms"), r = Number(sessionStorage.getItem("lgtie.dealRule")); if (t) { $("#terms").value = t; sessionStorage.removeItem("lgtie.dealTerms"); }   // a deal link fills in the written terms and its rules
       if (r > 0 && !$("#rs").querySelector(`option[value="${r}"]`)) { $("#rs").insertAdjacentHTML("beforeend", `<option value="${r}">Rule set #${r}</option>`); } if (r > 0) { $("#rs").value = String(r); sessionStorage.removeItem("lgtie.dealRule"); } } catch (e) {}
     // The reviewer's identity line is added to the written terms, so it is part of what both sides fingerprint and accept.
-    const rvLine = window.TB_RID.autoIdentity($("#rv"), $("#rvpmsg"));   // the reviewer's identity is found from the address: nothing to paste
+    const rvLine = window.TB_DIRECTORY ? window.TB_DIRECTORY.mountReviewerField("rv", "rvpmsg") : window.TB_RID.autoIdentity($("#rv"), $("#rvpmsg"));   // the reviewer's identity is found from the address: nothing to paste
     $("#go").onclick = async () => {
       const msg = $("#msg"), say = (t, cls) => { msg.className = "small " + (cls || "mute"); msg.textContent = t; };
       try {
-        const claim = parseClaim($("#cc").value), rv = $("#rv").value.trim(); if (!isAddr(rv)) throw new Error("Enter the reviewer's wallet address."); const idl = rvLine(); if (idl.error) throw new Error(idl.error);
+        const claim = parseClaim($("#cc").value), rv = $("#rv").value.trim(); if (!isAddr(rv)) throw new Error("Choose a reviewer first."); const idl = rvLine(); if (idl.error) throw new Error(idl.error);
         await needWallet(); say("Checking whether this customer is already registered…");
         let id = Number(await readAccountByHandle(claim.handleHash));
         if (id) { const k = await readKey(id, 0); if (k.x !== claim.x || k.y !== claim.y) throw new Error("That passkey handle is already registered to a different key. Ask the customer to create a new passkey."); }
@@ -630,7 +632,7 @@
     if ($("#shownames")) $("#shownames").onclick = () => { namesFor2 = Number(id); pkCase(id); };
     if ($("#fchk") && window.TB_CASES && window.TB_CASES.mountFileCheck) window.TB_CASES.mountFileCheck($("#fchk"), ev, q => q === 255 ? "the whole case" : "question " + (q + 1));
     const wal = $("#wal"), msg = $("#cmsg"), act = (fn, rerender) => async () => { try { await needWallet(); msg.className = "small mute"; msg.textContent = rerender === false ? "" : "Confirm in your wallet…"; await fn(); if (rerender !== false) await pkCase(id); } catch (e) { msg.className = "small err"; msg.textContent = (e && e.message) || String(e); } };
-    wal.innerHTML = `<h3>Actions for a wallet</h3><p class="small mute">If you are the business, the reviewer or anyone closing an expired case, connect your wallet. A customer with a passkey acts at <a href="#mine">My cases</a>.</p><div class="row" id="wacts"></div><div id="ans"></div>${live && hasReviewer(c) && window.TB_ESCROW && window.TB_ESCROW.linkFor(id, V4().cases) && (c.termsHash !== ZERO32 || window.TB_ESCROW.namedOk()) ? `<p class="small">Paying the reviewer's fee? ${window.TB_ESCROW.linkFor(id, V4().cases)}: it is paid only if they decide, and refunded otherwise.</p>` : ""}`;
+    wal.innerHTML = `<h3>Actions for a wallet</h3><p class="small mute">If you are the business, the reviewer or anyone closing an expired case, connect your wallet. A customer with a passkey acts at <a href="#mine">My cases</a>.</p><div class="row" id="wacts"></div><div id="ans"></div>${live && hasReviewer(c) && window.TB_ESCROW && window.TB_ESCROW.linkFor(id, V4().cases) && (c.termsHash !== ZERO32 || window.TB_ESCROW.namedOk()) ? `<p class="small">For the business: paying the reviewer's fee? ${window.TB_ESCROW.linkFor(id, V4().cases)}. It goes to the reviewer only if they decide, and comes back to you otherwise.</p>` : ""}`;
     const wacts = $("#wacts"), btn = (label, cls, fn, rerender) => { const b = document.createElement("button"); b.className = "btn small " + cls; b.type = "button"; b.textContent = label; b.onclick = act(fn, rerender); wacts.appendChild(b); };
     if (live) btn("Answer the questions", "ghost", async () => { $("#ans").innerHTML = answerForm(P, undefined, undefined, autoOf(c, nQ).all); bindAnswer(c, P, id); }, false);
     if (c.status === 1) btn("Decide as the reviewer", "ghost", async () => { if (!blind && RV.isReviewer(W().account(), cc) && namesFor2 !== Number(id)) { await pkCase(id, {review: true}); return; } $("#ans").innerHTML = answerForm(P, dis, window.TB_REVIEW.fields()); window.TB_REVIEW.bind($("#ans")); bindReview(P, dis, id, ev, c); }, false);

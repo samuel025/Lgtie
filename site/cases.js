@@ -114,17 +114,17 @@
       <div class="card"><h3>Propose an agreement</h3>
         <div class="row"><label>Rules <select id="rs"><option value="1">Warranty claims (published)</option></select></label></div>
         <div class="wide"><label><span>The other party</span><input id="cp" type="text" placeholder="0x…" autocomplete="off"></label></div>
-        <div class="wide"><label><span>Neutral reviewer</span><input id="rv" type="text" placeholder="0x… (not you and not the other party)" autocomplete="off"></label></div>
+        <div class="wide">${window.TB_DIRECTORY ? window.TB_DIRECTORY.reviewerField("rv", {walletOnly: true, whoId: "rvpmsg"}) : `<label><span>Neutral reviewer</span><input id="rv" type="text" placeholder="0x…" autocomplete="off"></label><div id="rvpmsg" class="small"></div>`}</div>
         <div class="row"><label>Time to answer after a dispute starts <select id="aw">${opts(7)}</select></label><label>Time for the reviewer <select id="rw">${opts(7)}</select></label></div>
         <div class="wide"><label><span>Your written terms (optional)</span><textarea id="terms" rows="4" placeholder="Paste the agreement text. Only its fingerprint goes on-chain; keep the text yourselves."></textarea></label></div>
-        <div class="wide"><div id="rvpmsg" class="small" aria-live="polite"></div></div>
+        
         <p class="small mute">Your wallet proposes; the other party's wallet accepts. Nothing is held in escrow.</p>
         <div class="row"><button class="btn" id="prop" type="button">Propose the agreement</button><span id="msg" class="small"></span></div></div>
       <div class="card"><h3>Your customer has no wallet?</h3><p class="small">Invite them by passkey instead: they approve with their fingerprint or face, and you submit it. <a href="#pk/agree">Invite a customer by passkey</a>.</p></div>
       <div class="card"><h3>Look up an agreement</h3><div class="row"><input id="agn" type="number" min="1" placeholder="Agreement number" style="width:180px"><button class="btn ghost" id="aggo" type="button">Open</button></div><div id="recent" class="small mute"></div></div>`;
     $("#aggo").onclick = () => { const n = Number($("#agn").value); if (n) location.hash = "#agreement/" + n; };
     // The reviewer's identity line is added to the written terms, so it is part of what both sides fingerprint and accept.
-    const rvLine = window.TB_RID.autoIdentity($("#rv"), $("#rvpmsg"));   // found from the address: nothing to paste
+    const rvLine = window.TB_DIRECTORY ? window.TB_DIRECTORY.mountReviewerField("rv", "rvpmsg") : window.TB_RID.autoIdentity($("#rv"), $("#rvpmsg"));   // found from the address: nothing to paste
     $("#prop").onclick = async () => {
       const msg = $("#msg"), cp = $("#cp").value.trim(), rv = $("#rv").value.trim();
       if (!ADDR.test(cp) || !ADDR.test(rv)) { msg.innerHTML = `<span class="err">Enter the other party's and the reviewer's wallet addresses.</span>`; return; }

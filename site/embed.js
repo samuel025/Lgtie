@@ -1,8 +1,8 @@
 // LGtie embed. Put <div></div><script src=".../embed.js" data-checker="warranty" async></script> where the checker should appear.
 //   data-checker  a built-in name (warranty, bounty) or a published spec such as "c=<rules>/rs=<number>"
-//   data-flow     "join" lets a customer create a passkey (no wallet); the page then receives a claim code (see data-onclaim).
+//   data-flow     "join" lets a customer create a passkey (no wallet); the page then receives a sign-up code (see data-onclaim).
 //                 "mine" shows that customer's own agreements and cases, where they sign with the passkey.
-//   data-onclaim  the name of a global function called with the claim code, e.g. data-onclaim="saveClaim". The host should store the code
+//   data-onclaim  the name of a global function called with the sign-up code, e.g. data-onclaim="saveClaim". The host should store the code
 //                 with the logged-in customer's account on its own server. The code is public information, not a secret.
 // Static: it only adds an iframe and relays two messages. It checks the sender's origin before trusting a message.
 (function () {
