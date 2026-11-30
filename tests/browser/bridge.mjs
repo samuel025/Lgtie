@@ -57,13 +57,13 @@ const b64u = o => Buffer.from(JSON.stringify(o)).toString("base64").replace(/\+/
 await as("", "#join"); await p.click("#mk");
 await until(async () => /^lgtie1\./.test(await p.$eval("#claim", e => e.value).catch(() => "")));
 const claim = await p.$eval("#claim", e => e.value);
-await as(BUSINESS, "#pk/agree"); await p.type("#cc", claim); await p.$eval("#rv", e => { e.value = ""; }); await p.type("#rv", REVIEWER); await p.type("#terms", "Acme Laptops sales terms v1"); await p.click("#go");
+await as(BUSINESS, "#pk/agree"); await p.type("#cc", claim); await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.type("#terms", "Acme Laptops sales terms v1"); await p.click("#go");
 ok("the business registers the customer and proposes", await until(async () => /^#pk\/agreement\/1$/.test(await p.evaluate(() => location.hash))), await T("#msg"));
 
 // ---- A. Notify-only mode: no relayer key. The bridge tells the webhook; the business still submits from #inbox.
 ok("the bridge starts and connects to the relay (notify-only)", await startBridge({}), out);
 ok("it says it is notify-only", /notify only/.test(out), out);
-await as("", "#mine"); await p.click("#find"); await until(async () => !!(await p.$('[data-act="accept"]'))); await p.click('[data-act="accept"]');
+await as("", "#mine"); await p.$eval("#find", e => e.click()); await until(async () => !!(await p.$('[data-act="accept"]'))); await p.click('[data-act="accept"]');
 ok("Maya signs the acceptance and her phone posts it", await until(async () => /Sent to the other side's inbox/.test(await T("#inboxst"))), await T("#packbox"));
 ok("the webhook is told, with a link to the inbox", await hookWait("/biz", /A customer signed: Accept agreement #1\. Open .*#inbox/), JSON.stringify(hooks("/biz")));
 await as(BUSINESS, "#pk/agreement/1");
@@ -87,7 +87,7 @@ await until(async () => /^#pk\/case\/1$/.test(await p.evaluate(() => location.ha
 await w(800); await clickText("#wacts button", "Answer the questions"); await w(300); await answers(-1); await p.click("#send");
 ok("the business answers with its wallet", await until(async () => /Waiting for answers/.test(await T("main")) && /Yes/.test(await T("tbody"))), await T("main"));
 fs.writeFileSync("/tmp/lgtie-bridge-doc.txt", "receipt for the purchase");
-await as("", "#mine"); await p.click("#find"); await until(async () => !!(await p.$('[data-act="answer"]')));
+await as("", "#mine"); await p.$eval("#find", e => e.click()); await until(async () => !!(await p.$('[data-act="answer"]')));
 await p.evaluate(() => document.querySelectorAll("#cs .qs .yn").forEach((g, i) => g.querySelector(`button[data-v="${i === 4 ? 0 : 1}"]`).click()));
 await p.click('[data-act="answer"]'); await until(async () => /Sent to the other side's inbox/.test(await T("#inboxst")));
 // and, without waiting, a second signed action (evidence): it must still go through in order, whether or not the first has landed yet
@@ -104,7 +104,7 @@ ok("the reviewer is told once, not on every check", hooks("/reviewer").length ==
 // ---- C. The daily cap: a held action is announced, stays off-chain, and the inbox still has it.
 await stopBridge(); ok("the bridge restarts with a daily cap of zero", await startBridge({RELAYER_PRIVATE_KEY: DEVKEY, DAILY_CAP: "0"}), out);
 fs.writeFileSync("/tmp/lgtie-bridge-doc2.txt", "warranty card");
-await as("", "#mine"); await p.click("#find"); await until(async () => !!(await p.$('[data-act="evidence"]'))); await p.click('[data-act="evidence"]');
+await as("", "#mine"); await p.$eval("#find", e => e.click()); await until(async () => !!(await p.$('[data-act="evidence"]'))); await p.click('[data-act="evidence"]');
 await p.type("#evn", "Warranty card"); await (await p.$("#evf")).uploadFile("/tmp/lgtie-bridge-doc2.txt"); await p.click("#evgo");
 ok("the bridge announces that the daily cap is holding the action", await hookWait("/biz", /Daily submission cap \(0\) reached\. Holding: Evidence for case #1: Warranty card/), JSON.stringify(hooks("/biz").slice(-3)) + out);
 await as(BUSINESS, "#pk/case/1"); await w(1200);

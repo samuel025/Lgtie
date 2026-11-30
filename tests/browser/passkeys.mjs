@@ -53,7 +53,7 @@ ok("the agreement shows a passkey customer and waits for her", /passkey account 
 ok("it also gives the business a ready message to tell her it is set up, with WhatsApp, Telegram and copy", /Tell them it is ready/.test(await T("#tellcard")) && (await p.$eval("#tellshare a:nth-child(1)", a => a.href).catch(() => "")).startsWith("https://wa.me/?text=") && (await p.$eval("#tellshare a:nth-child(2)", a => a.href).catch(() => "")).startsWith("https://t.me/share/url?url=") && /#mine/.test(decodeURIComponent(await p.$eval("#tellshare a:nth-child(1)", a => a.href).catch(() => ""))), await T("#tellcard"));
 
 // ---- 3. Maya finds her agreement with her passkey, and the page proves the account is hers.
-await as("", "#mine"); await p.click("#find");
+await as("", "#mine"); await p.$eval("#find", e => e.click());
 ok("the page confirms her passkey controls the account", await until(async () => /Account #1 is controlled by your passkey/.test(await T("#fm"))), await T("#fm"));
 ok("she sees the agreement waiting for her", await until(async () => /Agreement #1/.test(await T("#ags"))) && !!(await p.$('[data-act="accept"]')), await T("#list")); await w(3000); await shot("agreement-waiting");
 await p.click('[data-act="accept"]');
@@ -82,7 +82,7 @@ await w(800);
 ok("the case page shows the passkey customer as a side", /passkey account #1/.test(await T("main")));
 await clickText("#wacts button", "Answer the questions"); await w(300); await answers(-1); await p.click("#send");
 ok("the business's answers are recorded", await until(async () => /Waiting for answers/.test(await T("main")) && /Yes/.test(await T("tbody"))), await T("main"));
-await as("", "#mine"); await p.click("#find"); await until(async () => /controlled by your passkey/.test(await T("#fm")));
+await as("", "#mine"); await p.$eval("#find", e => e.click()); await until(async () => /controlled by your passkey/.test(await T("#fm")));
 await until(async () => !!(await p.$('[data-act="answer"]')));
 await p.evaluate(() => document.querySelectorAll("#cs .qs .yn").forEach((g, i) => g.querySelector(`button[data-v="${i === 4 ? 0 : 1}"]`).click()));
 RELAYS = ["ws://127.0.0.1:1"]; await p.evaluate(r => localStorage.setItem("lgtie.inboxRelays", JSON.stringify(r)), RELAYS);
@@ -110,7 +110,7 @@ ok("submitting the same signed answers again fails (no replay)", await until(asy
 // ---- 7b. Evidence: the customer signs a file's fingerprint; the business records a written explanation. Nothing is uploaded.
 fs.writeFileSync("/tmp/lgtie-photo.txt", "pretend this is a photo of the damaged casing");
 const photoHash = "0x" + crypto.createHash("sha256").update(fs.readFileSync("/tmp/lgtie-photo.txt")).digest("hex");
-RELAYS = ["ws://127.0.0.1:8099"]; await as("", "#mine"); await p.click("#find"); await until(async () => !!(await p.$('[data-act="evidence"]')));
+RELAYS = ["ws://127.0.0.1:8099"]; await as("", "#mine"); await p.$eval("#find", e => e.click()); await until(async () => !!(await p.$('[data-act="evidence"]')));
 await shot("customer-case-card"); await p.click('[data-act="evidence"]'); ok("the customer's case card has an evidence form with a file and a written option", !!(await p.$("#evf")) && !!(await p.$('[data-evsrc="text"]')) && /Nothing is uploaded/.test(await T(".evbox")), await T("#cs"));
 await shot("customer-evidence-form"); await p.click("#evgo"); ok("the evidence form refuses an empty submission", /short note/.test(await T("#evh")), await T("#evh"));
 await p.type("#evn", "Photo of the damaged casing"); await p.click("#evgo"); ok("it refuses a missing file", /Choose a file/.test(await T("#evh")), await T("#evh"));
@@ -130,7 +130,7 @@ ok("the written explanation file is what was fingerprinted", /LGTIE EVIDENCE STA
 // ---- 7c. Two signed actions in a row: the second is queued behind the first and the inbox submits them in order.
 for (const [i, name] of [[1, "Receipt for the purchase"], [2, "Warranty card"]]) {
   fs.writeFileSync("/tmp/lgtie-doc" + i + ".txt", "document number " + i);
-  await as("", "#mine"); await p.click("#find"); await until(async () => !!(await p.$('[data-act="evidence"]'))); await p.click('[data-act="evidence"]');
+  await as("", "#mine"); await p.$eval("#find", e => e.click()); await until(async () => !!(await p.$('[data-act="evidence"]'))); await p.click('[data-act="evidence"]');
   await p.type("#evn", name); await (await p.$("#evf")).uploadFile("/tmp/lgtie-doc" + i + ".txt"); await p.click("#evgo");
   ok("she signs evidence #" + i + " without waiting for the earlier one" + (i === 2 ? " and is told it is queued" : ""), await until(async () => /Sent to the other side's inbox/.test(await T("#inboxst"))) && (i === 1 || /queued behind/.test(await T("#packbox"))), await T("#cs"));
 }
@@ -178,14 +178,14 @@ await p.evaluate(() => localStorage.removeItem("lgtie.passkey"));
 await as("", "#join"); await p.click("#mk");
 await until(async () => /^lgtie1\./.test(await p.$eval("#claim", e => e.value).catch(() => "")));
 const claim2 = await p.$eval("#claim", e => e.value);
-await as("", "#mine"); await p.click("#find");
+await as("", "#mine"); await p.$eval("#find", e => e.click());
 ok("a passkey nobody has registered finds no account", await until(async () => /No account is registered for this passkey/.test(await T("#list"))), await T("#fm") + await T("#list"));
 const parsed = JSON.parse(Buffer.from(claim2.slice(7).replace(/-/g, "+").replace(/_/g, "/"), "base64").toString());
 const ev = crypto.generateKeyPairSync("ec", {namedCurve: "prime256v1"}).publicKey.export({format: "jwk"}), hx = s => "0x" + Buffer.from(s, "base64url").toString("hex");
 const forged = "lgtie1." + b64u({x: hx(ev.x), y: hx(ev.y), rp: parsed.rp, h: parsed.h, id: "localhost"});   // Sam's handle, but someone else's key
 await as(BUSINESS, "#pk/agree"); await p.type("#cc", forged); await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.click("#go");
 ok("a dishonest business can register an account under Sam's handle with its own key (the chain cannot stop that)", await until(async () => /^#pk\/agreement\/2$/.test(await p.evaluate(() => location.hash))), await T("#msg"));
-await as("", "#mine"); await p.click("#find");
+await as("", "#mine"); await p.$eval("#find", e => e.click());
 ok("Sam's page warns him not to use that account, because his passkey does not control it", await until(async () => /Do not use this account/.test(await T("#list"))), await T("#fm") + await T("#list"));
 await as(BUSINESS, "#pk/agree"); await p.type("#cc", claim2); await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.click("#go");
 ok("registering Sam's real claim afterwards is refused, because the handle is taken by a different key", await until(async () => /already registered to a different key/.test(await T("#msg"))), await T("#msg"));

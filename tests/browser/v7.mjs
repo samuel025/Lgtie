@@ -52,11 +52,12 @@ send(BUSINESS, PK, "create(bytes32,(uint256,uint256,bytes32))", kk.h, `(${kk.x},
 const ACCT = Number(read(PK, "count()(uint256)")); ok("her passkey is registered as an account", ACCT >= 1, ACCT);
 
 // ---- 2. she proposes with her passkey (no wallet), for a wallet on the other side
-await mayaGo("#mine"); await maya.click("#find");
+await mayaGo("#mine"); await maya.$eval("#find", e => e.click());
 ok("the page confirms her passkey controls the account", await until(async () => /is controlled by your passkey/.test(await T(maya, "#fm"))), await T(maya, "#fm"));
 ok("with the V3 registry live she is offered 'Propose an agreement with my passkey'", await until(async () => !!(await maya.$("#propcard"))), await T(maya, "#list"));
-const propose = async (note) => { await maya.$eval("#pp-cp", (e, v) => { e.value = v; }, BUSINESS); await maya.$eval("#pp-rv", (e, v) => { e.value = v; }, REVIEWER); await maya.$eval("#pp-terms", (e, v) => { e.value = v; }, note); await maya.click("#pp-go"); return until(async () => !!(await maya.$("#pp-out #cplink"))); };
-ok("a bad counterparty is refused with a plain message before any signing", await (async () => { await maya.$eval("#pp-cp", e => { e.value = "nonsense"; }); await maya.click("#pp-go"); return until(async () => /wallet address \(0x…\) or their passkey account number/.test(await T(maya, "#pp-msg"))); })(), await T(maya, "#pp-msg"));
+const propose = async (note) => { await maya.$eval("#pp-cp", (e, v) => { e.value = v; }, BUSINESS); await maya.$eval("#pp-rv", (e, v) => { e.value = v; }, REVIEWER); await maya.$eval("#pp-terms", (e, v) => { e.value = v; }, note); await maya.$eval("#pp-go", e => e.click()); return until(async () => !!(await maya.$("#pp-out #cplink"))); };
+await until(async () => !!(await maya.$("#propcard"))); await maya.$eval("#propcard", e => { const d = e.closest("details"); if (d) d.open = true; });   // the form is folded at the end of My cases
+ok("a bad counterparty is refused with a plain message before any signing", await (async () => { await maya.$eval("#pp-cp", e => { e.value = "nonsense"; }); await maya.$eval("#pp-go", e => e.click()); return until(async () => /wallet address \(0x…\) or their passkey account number/.test(await T(maya, "#pp-msg"))); })(), await T(maya, "#pp-msg"));
 ok("she signs a proposal and gets a link for someone to submit", await propose("Sale of a used laptop, ₦250,000"), await T(maya, "#pp-msg"));
 const link1 = await maya.$eval("#pp-out #cplink", e => e.dataset.link);
 ok("nothing is on-chain yet: signing alone sends nothing", read(AG3, "count()(uint256)") === "0");
@@ -70,7 +71,7 @@ ok("the same link cannot be submitted twice: the page warns it would fail, and n
 
 // ---- 4. the other side (a wallet) accepts
 send(BUSINESS, AG3, "accept(uint256)", "1");
-await mayaGo("#mine"); await maya.click("#find");
+await mayaGo("#mine"); await maya.$eval("#find", e => e.click());
 ok("Maya sees the agreement in force, proposed by 'you'", await until(async () => /Agreement #1/.test(await T(maya, "#ags")) && /In force/.test(await T(maya, "#ags")) && /Proposed by\s+you/i.test(await T(maya, "#ags"))), await T(maya, "#ags"));
 ok("the public agreement page names the passkey account as proposer", await (async () => { const v = await newPage(""); await v.goto(BASE + "#pk/agreement/1"); const good = await until(async () => /Proposed by\s+passkey account #/.test(await T(v, "main"))); await v.close(); return good; })());
 
@@ -84,11 +85,11 @@ ok("the case page reads it", await until(async () => /Case #1/.test(await T(pg, 
 await pg.close();
 
 // ---- 6. withdrawing a proposal by signature
-await mayaGo("#mine"); await maya.click("#find"); await until(async () => !!(await maya.$("#propcard")));
+await mayaGo("#mine"); await maya.$eval("#find", e => e.click()); await until(async () => !!(await maya.$("#propcard")));
 ok("she signs a second proposal", await propose("A deal she will withdraw"));
 const s3 = await submit(await maya.$eval("#pp-out #cplink", e => e.dataset.link));
 ok("it is on-chain as agreement #2, waiting", s3.good && read(AG3, "count()(uint256)") === "2" && read(AG3, "inForce(uint256)(bool)", 2) === "false");
-await mayaGo("#mine"); await maya.click("#find");
+await mayaGo("#mine"); await maya.$eval("#find", e => e.click());
 ok("she sees 'Withdraw this proposal' on it", await until(async () => !!(await maya.$('[data-act="withdraw"]'))), await T(maya, "#ags"));
 await maya.click('[data-act="withdraw"]');
 ok("she signs the withdrawal", await until(async () => !!(await maya.$("#ags .act #cplink"))), await T(maya, "#ags"));

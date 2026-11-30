@@ -51,14 +51,14 @@ ok("the frame resized itself to its content", (await p.$eval('iframe[src*="#embe
 await p.goto(SITE + "?" + Date.now()); await p.evaluate(a => localStorage.setItem("acct", a), BUSINESS);
 await p.goto(invite.replace("index.html", "index.html?" + Date.now()));
 ok("the claim code is prefilled from the link", await until(async () => /^lgtie1\./.test(await p.$eval("#cc", e => e.value))));
-await p.$eval("#rv", e => { e.value = ""; }); await p.type("#rv", REVIEWER); await p.click("#go");
+await p.$eval("#rv", e => { e.value = ""; }); await p.$eval("#rv", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", {bubbles: true})); }, REVIEWER); await p.click("#go");
 ok("the business registers the passkey and proposes the agreement", await until(async () => /^#pk\/agreement\/1$/.test(await p.evaluate(() => location.hash))), await p.$eval("#msg", e => e.innerText).catch(() => ""));
 
 // ---- Back on Acme's page: the customer's own view, in the frame, using the passkey cross-site.
 await p.goto(DEMO + "?" + Date.now());
 const mine = await frameOf("#embed/mine"); await mine.waitForSelector("#find", {timeout: 20000});
 await p.evaluate(() => document.querySelector('iframe[src*="#embed/mine"]').scrollIntoView());
-await mine.click("#find");
+await mine.$eval("#find", e => e.click());
 ok("her passkey finds her account inside the frame and the page proves she controls it", await until(async () => /controlled by your passkey/.test(await mine.$eval("#fm", e => e.innerText))), await mine.$eval("#fm", e => e.innerText).catch(() => ""));
 ok("she sees her agreement and can sign the acceptance in the frame", await until(async () => !!(await mine.$('[data-act="accept"]'))));
 await mine.click('[data-act="accept"]');

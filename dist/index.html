@@ -52,6 +52,7 @@ h3{font-size:22px;margin:1em 0 .35em}h4{font-size:18px;margin:1em 0 .25em}
 .link{font-size:14px}
 :focus-visible{outline:1px solid var(--ink);outline-offset:4px}
 .card{background:var(--card);border-radius:28px;padding:28px 30px;margin:16px 0}
+.mine-sum{padding:20px 26px}.mine-todo{margin:6px 0 8px;padding-left:20px}.mine-todo li{margin:4px 0}.mine-closed,.mine-new{margin:14px 0}.mine-closed>summary,.mine-new>summary{cursor:pointer;padding:10px 0}
 .esbar{height:8px;background:#fff;border-radius:99px;overflow:hidden;margin:4px 0 8px}.esbar span{display:block;height:100%;background:var(--ink,#111)}
 .dirbar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;margin:14px 0}.dirbar .field{flex:1 1 220px;margin:0}.dirbar .check{padding-bottom:12px}
 .dirgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}.dirgrid .card,.dircard{margin:0;padding:18px 20px;border-radius:22px;display:flex;flex-direction:column;gap:8px}
@@ -1604,9 +1605,35 @@ window.TB_ZH = {
  "For the business: paying the reviewer's fee?": "致商家：要支付审核人的费用吗？",
  "Hold the reviewer's fee in escrow (optional)": "把审核人的费用放入托管（可选）",
  "It goes to the reviewer only if they decide, and comes back to you otherwise.": "只有审核人做出决定，费用才会付给他们；否则退还给你。",
+ "Your cases and agreements. You approve each step with your passkey; someone with a wallet submits it.": "你的案件和协议。你用通行密钥批准每一步，由有钱包的人提交。",
+ "use a different passkey": "使用其他通行密钥",
+ "refresh": "刷新",
+ "Nothing needs you right now": "目前没有需要你处理的事项",
+ "Open cases": "进行中的案件",
+ "Waiting for the other side to accept": "等待对方接受",
+ "Continue it there.": "请在那里继续。",
+ "Open another case under this agreement": "在此协议下另开一个案件",
+ "Yes, open a separate new case": "确定，另开一个新案件",
+ "Make a new agreement here": "在这里创建新协议",
+ "is usually easier)": "通常更简单）",
+ "(a": "（",
+ "No open cases. To start one, use": "没有进行中的案件。要开启案件，请在下面的协议上使用",
+ "on an agreement below.": "。",
+ "Your open cases are waiting on the other side.": "你的进行中案件正在等待对方。",
+ "You have no open cases.": "你没有进行中的案件。",
+ "A case is already open under this agreement:": "此协议下已有一个进行中的案件：",
  "Version history": "版本历史"
 },
   patterns: [
+  [/^Needs you now \((\d+)\)$/, "需要你处理（{1}）"],
+  [/^Closed cases \((\d+)\)$/, "已结束的案件（{1}）"],
+  [/^Showing account #(\d+) on this phone ·$/, "正在显示本手机上的账户 #{1} ·"],
+  [/^Accept or decline agreement #(\d+)$/, "接受或拒绝协议 #{1}"],
+  [/^Answer the questions in case #(\d+)$/, "回答案件 #{1} 中的问题"],
+  [/^Decide case #(\d+): you are the reviewer$/, "裁决案件 #{1}：你是审核人"],
+  [/^Case #(\d+) is waiting for the reviewer$/, "案件 #{1} 正在等待审核人"],
+  [/^Case #(\d+) is waiting for the reviewer: choose one with the other side$/, "案件 #{1} 正在等待审核人：请与对方一起选择"],
+  [/^(\d+) open cases? · (\d+) closed · (\d+) agreements?$/, "{1} 个进行中 · {2} 个已结束 · {3} 份协议"],
   [/^(.+) signed\.$/, "{1} 已签名。"],
   [/^Sending it to (.+)…$/, "正在发送给 {1}…"],
   [/^✓ Sent to (.+) automatically\.$/, "✓ 已自动发送给 {1}。"],
@@ -5234,8 +5261,13 @@ MY POLICY:
   async function accountKeys(id) { const n = await readKeyCount(id), out = []; for (let i = 0; i < n; i++) out.push(await readKey(id, i)); return out; }
   async function mineView() {
     if (!deployed()) { notDeployed("My cases"); return; }
-    main.innerHTML = `<h1>My cases</h1><p class="lede">Use your passkey to find the agreements and cases that name you, and to answer or accept. Nothing is sent from here: you sign, and the business (or anyone with a wallet) submits.</p>
-      <div class="card"><div class="row"><button class="btn" id="find" type="button">Find my cases with my passkey</button><a class="btn ghost" href="#join">I need a passkey first</a>${window.TB_CARDS && window.TB_CARDS.on() ? `<a class="btn ghost" href="#cards">My signed deals</a>` : ""}<span id="fm" class="small"></span></div></div><div id="list"></div>`;
+    let saved0 = null; try { saved0 = JSON.parse(localStorage.getItem("lgtie.mine") || "null"); } catch (e) {}
+    main.innerHTML = `<h1>My cases</h1><p class="lede">Your cases and agreements. You approve each step with your passkey; someone with a wallet submits it.</p>
+      ${saved0 && saved0.accountId ? `<p class="small mute" id="mine-who">Showing account #${Number(saved0.accountId)} on this phone · <a href="#" id="mine-other">use a different passkey</a> · <a href="#" id="mine-refresh">refresh</a></p>` : ""}
+      <div class="card" id="findrow"${saved0 && saved0.accountId ? " hidden" : ""}><div class="row"><button class="btn" id="find" type="button">Find my cases with my passkey</button><a class="btn ghost" href="#join">I need a passkey first</a>${window.TB_CARDS && window.TB_CARDS.on() ? `<a class="btn ghost" href="#cards">My signed deals</a>` : ""}<span id="fm" class="small"></span></div></div><div id="list"></div>`;
+    if ($("#mine-other")) $("#mine-other").onclick = e => { e.preventDefault(); try { localStorage.removeItem("lgtie.mine"); } catch (x) {} $("#mine-who").remove(); $("#findrow").hidden = false; $("#list").innerHTML = ""; };
+    if ($("#mine-refresh")) $("#mine-refresh").onclick = e => { e.preventDefault(); renderMine(Number(saved0.accountId), saved0.credentialId); };
+    if (saved0 && saved0.accountId) renderMine(Number(saved0.accountId), saved0.credentialId);   // reading is public; every action still asks for the passkey
     $("#find").onclick = async () => {
       const m = $("#fm"); m.className = "small mute"; m.textContent = "Follow your device's prompt…";
       try {
@@ -5247,18 +5279,37 @@ MY POLICY:
         const r = words(await call(V4().passkeys, enc("isControlledBy", ["uint256", "bytes32", K.ASSERTION], [accountId, K.hex(ch), assertion])));
         if (r[0] !== 1n) { m.textContent = ""; $("#list").innerHTML = `<div class="note"><b>Do not use this account.</b> An account was registered under your handle, but your passkey does not control it. Contact the business and ask them to add your sign-up code again.</div>`; return; }
         m.className = "small ok"; m.textContent = `✓ Account #${accountId} is controlled by your passkey.`;
-        const credentialId = K.b64u(new Uint8Array(a.rawId)); await renderMine(accountId, credentialId);
+        const credentialId = K.b64u(new Uint8Array(a.rawId)); try { localStorage.setItem("lgtie.mine", JSON.stringify({accountId, credentialId})); } catch (e) {}
+        $("#findrow").hidden = true; if (mineShown === accountId && $("#list").children.length) return;   // already showing this account: do not reload it
+        await renderMine(accountId, credentialId);
       } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); }
     };
   }
+  let mineGen = 0, mineShown = 0;
   async function renderMine(accountId, credentialId) {
-    const list = $("#list"); list.innerHTML = `<p class="mute">Reading from X Layer…</p>`;
+    const list = $("#list"), my = ++mineGen; mineShown = Number(accountId); list.innerHTML = `<p class="mute">Reading from X Layer…</p>`;
     const [ags, cases] = await Promise.all([scan(V4().agreements, readAgreement), scan(V4().cases, readCase)]);
+    if (my !== mineGen || !list.isConnected) return;   // a newer load replaced this one
     const mineAg = ags.filter(a => a.counterparty.passkey === BigInt(accountId) || a.proposer.passkey === BigInt(accountId));
     const mineCases = cases.filter(c => c.filer.passkey === BigInt(accountId) || c.decider.passkey === BigInt(accountId) || (c.v8 && c.reviewerPasskey === BigInt(accountId)));
-    list.innerHTML = `<h2>Agreements</h2><div id="ags">${mineAg.length ? "" : `<p class="mute">None yet.</p>`}</div><h2>Cases</h2><div id="cs">${mineCases.length ? "" : `<p class="mute">None yet.</p>`}</div>`;
-    mineAg.forEach(a => agreementCard(a, accountId, credentialId)); mineCases.forEach(c => (c.v8 && c.reviewerPasskey === BigInt(accountId) && c.filer.passkey !== BigInt(accountId) && c.decider.passkey !== BigInt(accountId)) ? reviewerCaseCard(c, accountId, credentialId) : caseCard(c, accountId, credentialId));
-    if (canProposeSigned()) list.insertAdjacentElement("afterbegin", proposeCard(accountId, credentialId));
+    const me = BigInt(accountId), open = mineCases.filter(c => c.status < 2), closed = mineCases.filter(c => c.status >= 2);
+    mineAg.forEach(a => { a.openCases = cases.filter(c => c.agreementId === a.id && c.status < 2 && (c.filer.passkey === me || c.decider.passkey === me)).map(c => c.id); });
+    const todo = [];
+    mineAg.forEach(a => { if (!a.cancelled && a.acceptedAt === 0 && a.counterparty.passkey === me) todo.push({to: "ag-" + a.id, t: `Accept or decline agreement #${a.id}`}); });
+    open.forEach(c => { const isRv = c.v8 && c.reviewerPasskey === me && c.filer.passkey !== me && c.decider.passkey !== me, mine = c.filer.passkey === me ? c.filerIn : c.deciderIn;
+      if (isRv && c.status === 1) todo.push({to: "mc-" + c.id, t: `Decide case #${c.id}: you are the reviewer`});
+      else if (!isRv && c.status === 0 && !mine) todo.push({to: "mc-" + c.id, t: `Answer the questions in case #${c.id}`});
+      else if (!isRv && c.status === 1) todo.push({to: "mc-" + c.id, t: `Case #${c.id} is waiting for the reviewer${hasReviewer(c) ? "" : ": choose one with the other side"}`, wait: true}); });
+    const act = todo.filter(x => !x.wait);
+    list.innerHTML = `<div class="card mine-sum">${act.length ? `<h3 style="margin-top:0">Needs you now (${act.length})</h3>` : `<h3 style="margin-top:0">Nothing needs you right now</h3>`}
+        ${todo.length ? `<ul class="mine-todo">${todo.map(x => `<li${x.wait ? ' class="mute"' : ""}><a href="#" data-goto="${x.to}">${esc(x.t)}</a></li>`).join("")}</ul>` : `<p class="small mute">${open.length ? "Your open cases are waiting on the other side." : "You have no open cases."}</p>`}
+        <p class="small mute">${open.length} open case${open.length === 1 ? "" : "s"} · ${closed.length} closed · ${mineAg.length} agreement${mineAg.length === 1 ? "" : "s"}</p></div>
+      <h2>Open cases</h2><div id="cs">${open.length ? "" : `<p class="mute">No open cases. To start one, use <i>Start a dispute</i> on an agreement below.</p>`}</div>
+      ${closed.length ? `<details class="mine-closed"><summary><b>Closed cases (${closed.length})</b></summary><div id="cs-closed"></div></details>` : ""}
+      <h2>Agreements</h2><div id="ags">${mineAg.length ? "" : `<p class="mute">None yet. The easiest way to make one is a <a href="#deal/warranty">deal link</a>.</p>`}</div>`;
+    list.querySelectorAll(".mine-sum [data-goto]").forEach(l => l.onclick = e => { e.preventDefault(); const t = document.getElementById(l.dataset.goto); if (t) { if (t.closest("details")) t.closest("details").open = true; t.scrollIntoView({behavior: "smooth", block: "start"}); } });
+    mineAg.forEach(a => { agreementCard(a, accountId, credentialId); const el = $("#ags").lastElementChild; if (el) el.id = "ag-" + a.id; }); mineCases.forEach(c => (c.v8 && c.reviewerPasskey === BigInt(accountId) && c.filer.passkey !== BigInt(accountId) && c.decider.passkey !== BigInt(accountId)) ? reviewerCaseCard(c, accountId, credentialId) : caseCard(c, accountId, credentialId));
+    if (canProposeSigned()) { const w = document.createElement("details"); w.className = "mine-new"; w.innerHTML = `<summary><b>Make a new agreement here</b> <span class="small mute">(a <a href="#deal/warranty">deal link</a> is usually easier)</span></summary>`; w.appendChild(proposeCard(accountId, credentialId)); list.appendChild(w); }
   }
   /// AgreementRegistryV3: a passkey account proposes an agreement. The person signs every term here; whoever submits the signed link pays the network fee.
   function proposeCard(accountId, credentialId) {
@@ -5295,7 +5346,7 @@ MY POLICY:
   }
   const ctx = {};   // the account and credential in use, for the buttons below
   function agreementCard(a, accountId, credentialId) {
-    const P = policyOf(a.ruleSetId), inForce = a.acceptedAt !== 0 && !a.cancelled, state = a.cancelled ? "Withdrawn" : inForce ? "In force since " + when(a.acceptedAt) : "Waiting for you to accept", div = document.createElement("div"); div.className = "card";
+    const P = policyOf(a.ruleSetId), inForce = a.acceptedAt !== 0 && !a.cancelled, state = a.cancelled ? "Withdrawn" : inForce ? "In force since " + when(a.acceptedAt) : a.proposer.passkey === BigInt(accountId) ? "Waiting for the other side to accept" : "Waiting for you to accept", div = document.createElement("div"); div.className = "card";
     div.innerHTML = `<h3>Agreement #${a.id}: ${esc(P ? P.name : "rule set " + a.ruleSetId)}</h3><p><span class="badge${inForce ? " ok" : ""}">${esc(state)}</span></p>
       <table class="vt facts"><tbody>
         <tr><td>Proposed by</td><td>${a.proposer.passkey ? (a.proposer.passkey === BigInt(accountId) ? "You" : "Passkey account #" + a.proposer.passkey) : `<code>${short(a.proposer.wallet)}</code>`}</td></tr>
@@ -5306,7 +5357,9 @@ MY POLICY:
       ${!inForce && !a.cancelled && a.counterparty.passkey === BigInt(accountId) ? `<div class="note consent" data-consent="${a.reviewer}"></div>` : ""}
       ${!inForce && !a.cancelled && a.counterparty.passkey === BigInt(accountId) ? `<div class="row"><button class="btn" data-act="accept" type="button">Accept with my passkey</button></div>` : ""}
       ${!inForce && !a.cancelled && a.proposer.passkey === BigInt(accountId) ? `<div class="row"><button class="btn ghost" data-act="withdraw" type="button">Withdraw this proposal</button></div>` : ""}
-      ${inForce ? `<div class="row"><button class="btn ghost" data-act="open" type="button">Start a dispute under this agreement</button></div>` : ""}<div class="act"></div>`;
+      ${inForce ? ((a.openCases || []).length ? `<div class="note">A case is already open under this agreement: ${a.openCases.map(id => `<a href="#" data-goto="mc-${id}">case #${id}</a>`).join(", ")}. Continue it there.</div><details><summary class="small">Open another case under this agreement</summary><div class="row"><button class="btn small ghost" data-act="open" type="button">Yes, open a separate new case</button></div></details>`
+        : `<div class="row"><button class="btn ghost" data-act="open" type="button">Start a dispute under this agreement</button></div>`) : ""}<div class="act"></div>`;
+    div.querySelectorAll("[data-goto]").forEach(l => l.onclick = e => { e.preventDefault(); const t = document.getElementById(l.dataset.goto); if (t) { if (t.closest("details")) t.closest("details").open = true; t.scrollIntoView({behavior: "smooth", block: "start"}); } });
     $("#ags").appendChild(div);
     const box = div.querySelector(".act"), run = async (fn, signedNote, btnEl) => { try { box.innerHTML = `<p class="small mute">Follow your device's prompt…</p>`; box.innerHTML = await fn(); if (btnEl) { btnEl.hidden = true; const bd = div.querySelector(".badge"); if (bd && signedNote) { bd.className = "badge warn"; bd.textContent = signedNote; } } const cp = box.querySelector("#cplink"); if (cp) cp.onclick = e => copy(cp.dataset.link, e.target); } catch (e) { box.innerHTML = `<p class="small err">${esc((e && e.message) || String(e))}</p>`; } };
     const accept = div.querySelector('[data-act="accept"]'), open = div.querySelector('[data-act="open"]'), withdraw = div.querySelector('[data-act="withdraw"]');
@@ -5416,7 +5469,7 @@ MY POLICY:
         <label class="field"><span>Your reasons, in plain words (at least 20 characters). Both sides can read them.</span><textarea class="rc-why" rows="4" maxlength="1000"></textarea></label>
         <label class="check"><input type="checkbox" class="rc-coi"> <span>I have no relationship with either side that I have not declared.</span></label><div class="row"><button class="btn" data-rc="decide" type="button">Sign my decision</button></div>` : ""}
       <div class="rc-out"></div>`;
-    $("#cs").appendChild(div);
+    ((c.status >= 2 && $("#cs-closed")) || $("#cs")).appendChild(div); div.id = "mc-" + c.id;
     const out = div.querySelector(".rc-out"), paste = div.querySelector(".ap-paste"), check = div.querySelector(".ap-check"), vals = {};
     const verify = async () => { if (!paste) return true; const t = paste.value.trim(), ok = !!t && (await hashText(t)) === c.termsHash; if (check) { check.className = "ap-check small " + (t ? (ok ? "ok" : "err") : ""); check.textContent = t ? (ok ? "✓ These are the terms recorded on-chain." : "This text does not match the terms recorded on-chain.") : ""; } if (ok) await rememberTerms(t); return ok; };
     if (paste) { paste.oninput = verify; verify(); }
@@ -5449,7 +5502,7 @@ MY POLICY:
       ${c.status === 0 && !myIn ? `<div class="qs"></div><div class="row"><button class="btn" data-act="answer" type="button" disabled>Review and sign my answers</button></div>` : c.status === 0 ? `<p class="small mute">You have answered. Waiting for the other side.</p>` : ""}
       <div class="rvbox"></div>
       <div class="evhead"><div><b>Evidence</b><div class="small mute">Photos, receipts or a written account</div></div>${c.status < 2 ? `<button class="btn small ghost plus" data-act="evidence" type="button">Add evidence</button>` : ""}</div><div class="evlist"></div><div class="act"></div>`;
-    $("#cs").appendChild(div);
+    ((c.status >= 2 && $("#cs-closed")) || $("#cs")).appendChild(div); div.id = "mc-" + c.id;
     readEvidence(c.id).then(list => { if (list.length) div.querySelector(".evlist").innerHTML = list.map(e => `<p class="small">${esc(e.question === 255 ? "The whole case" : (e.question + 1) + ". " + (P.questions[e.question] ? P.questions[e.question].text.slice(0, 40) : ""))}: “${esc(e.note)}” <span class="mute">· ${e.passkey ? (e.passkey === BigInt(accountId) ? "you" : "passkey account #" + e.passkey) : short(e.by)} · <code>${e.hash.slice(0, 10)}…</code></span></p>`).join(""); }).catch(() => {});
     const evb = div.querySelector('[data-act="evidence"]');
     if (evb) evb.onclick = () => { const ebox = div.querySelector(".act"); ebox.innerHTML = evidenceForm(P, c.id, ""); bindEvidence(ebox, c.id, async e => {

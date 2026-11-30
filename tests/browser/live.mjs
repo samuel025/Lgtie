@@ -40,7 +40,7 @@ await p.goto(LIVE + "#join"); await p.waitForSelector("#mk", {timeout: 20000}); 
 ok("a passkey is created on the live domain and gives a claim code", await until(async () => /^lgtie1\./.test(await p.$eval("#claim", e => e.value).catch(() => ""))), await T("main"));
 const claim = await p.$eval("#claim", e => e.value).catch(() => ""), parsed = claim ? JSON.parse(Buffer.from(claim.slice(7).replace(/-/g, "+").replace(/_/g, "/"), "base64").toString()) : {};
 ok("the claim code is bound to the live hostname (a passkey made elsewhere would not work here)", parsed.id === HOST, JSON.stringify(parsed.id));
-await p.goto(LIVE + "#mine"); await p.waitForSelector("#find", {timeout: 20000}); await p.click("#find");
+await p.goto(LIVE + "#mine"); await p.waitForSelector("#find", {timeout: 20000}); await p.$eval("#find", e => e.click());
 ok("an unregistered passkey finds no account (a read of the deployed contracts on mainnet)", await until(async () => /No account is registered for this passkey/.test(await T("#list")), 40000), await T("#fm") + await T("#list"));
 await p.goto(LIVE + "#pk/agree"); ok("the business invite page loads against the deployed contracts", await until(async () => /Invite a customer who has no wallet/.test(await T("h1"))));
 
