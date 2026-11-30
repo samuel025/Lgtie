@@ -66,14 +66,13 @@ ok("it shows a note that this proves the wallet and page share an owner, not hon
 await c.goto(BASE + "#reviewer/" + OTHER);
 ok("another address still shows 'address only'", await until(async () => /address only/.test(await T(c, "#rid-view"))), await T(c, "#rid-view"));
 
-// ---- 3. the profile code can only be used with the right reviewer address ----
-await c.goto(BASE + "#agree"); await c.waitForSelector("#rvp", {timeout: 30000});
-await c.type("#rv", OTHER); await c.type("#rvp", code);
-ok("the agreement form refuses a profile that belongs to a different reviewer address", await until(async () => /different wallet/.test(await T(c, "#rvpmsg"))), await T(c, "#rvpmsg"));
+// ---- 3. the agreement form finds the reviewer's identity by itself from the address: nothing to paste ----
+await c.goto(BASE + "#agree"); await c.waitForSelector("#rv", {timeout: 30000});
+ok("there is no box to paste a profile code into", !(await c.$("#rvp")));
+await c.type("#rv", OTHER);
+ok("an address with no signed identity is shown as 'address only', with a way to the directory", await until(async () => /address only/.test(await T(c, "#rvpmsg")) && /choose someone from the directory/.test(await T(c, "#rvpmsg"))), await T(c, "#rvpmsg"));
 await c.$eval("#rv", e => { e.value = ""; e.dispatchEvent(new Event("input")); }); await c.type("#rv", ACCT);
-ok("with the right address, the identity line is added to the terms", await until(async () => /Reviewer identity: Amina Yusuf, independent assessor, specialty Used electronics, fee US\$10 per disputed question, disclosed relationships: Independent\. No employment, financial or personal tie to either party\., https:\/\/reviewer\.example\/amina/.test(await T(c, "#rvpmsg"))), await T(c, "#rvpmsg"));
-await c.$eval("#rvp", e => { e.value = "lgtie-reviewer1.garbage"; e.dispatchEvent(new Event("input")); });
-ok("a garbage profile code is explained, not accepted", await until(async () => /could not be read/.test(await T(c, "#rvpmsg"))), await T(c, "#rvpmsg"));
+ok("the reviewer's address alone brings up their signed identity and says it goes into the terms", await until(async () => /Amina Yusuf/.test(await T(c, "#rvpmsg")) && /signed identity/.test(await T(c, "#rvpmsg")) && /added to the written terms/.test(await T(c, "#rvpmsg"))), await T(c, "#rvpmsg"));
 
 // ---- 4. the wrong wallet cannot sign for this address ----
 const d = await newPage(OTHER);

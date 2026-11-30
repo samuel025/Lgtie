@@ -3358,16 +3358,14 @@ MY POLICY:
         <div class="wide"><label><span>Neutral reviewer</span><input id="rv" type="text" placeholder="0x… (not you and not the other party)" autocomplete="off"></label></div>
         <div class="row"><label>Time to answer after a dispute starts <select id="aw">${opts(7)}</select></label><label>Time for the reviewer <select id="rw">${opts(7)}</select></label></div>
         <div class="wide"><label><span>Your written terms (optional)</span><textarea id="terms" rows="4" placeholder="Paste the agreement text. Only its fingerprint goes on-chain; keep the text yourselves."></textarea></label></div>
-        <div class="wide"><label><span>Reviewer's signed identity (recommended)</span><textarea id="rvp" rows="2" placeholder="Paste the reviewer's profile code (lgtie-reviewer1.…). They create it on their own reviewer page, so you know who you are agreeing to."></textarea></label><div id="rvpmsg" class="small mute"></div></div>
+        <div class="wide"><div id="rvpmsg" class="small" aria-live="polite"></div></div>
         <p class="small mute">Your wallet proposes; the other party's wallet accepts. Nothing is held in escrow.</p>
         <div class="row"><button class="btn" id="prop" type="button">Propose the agreement</button><span id="msg" class="small"></span></div></div>
       <div class="card"><h3>Your customer has no wallet?</h3><p class="small">Invite them by passkey instead: they approve with their fingerprint or face, and you submit it. <a href="#pk/agree">Invite a customer by passkey</a>.</p></div>
       <div class="card"><h3>Look up an agreement</h3><div class="row"><input id="agn" type="number" min="1" placeholder="Agreement number" style="width:180px"><button class="btn ghost" id="aggo" type="button">Open</button></div><div id="recent" class="small mute"></div></div>`;
     $("#aggo").onclick = () => { const n = Number($("#agn").value); if (n) location.hash = "#agreement/" + n; };
     // The reviewer's identity line is added to the written terms, so it is part of what both sides fingerprint and accept.
-    const rvLine = () => { const code = $("#rvp").value.trim(); if (!code) return {line: ""}; const r = window.TB_RID.parse(code); if (!r.ok) return {error: r.error}; if (r.profile.address !== $("#rv").value.trim().toLowerCase()) return {error: "This profile belongs to a different wallet than the reviewer address above."}; return {line: window.TB_RID.termsLine(r.profile)}; };
-    const showLine = () => { const r = rvLine(), m = $("#rvpmsg"); m.className = "small " + (r.error ? "err" : "mute"); m.textContent = r.error ? r.error : r.line ? "Added to your terms, so both sides agree to it: " + r.line : ""; };
-    $("#rvp").oninput = showLine; $("#rv").oninput = showLine;
+    const rvLine = window.TB_RID.autoIdentity($("#rv"), $("#rvpmsg"));   // found from the address: nothing to paste
     $("#prop").onclick = async () => {
       const msg = $("#msg"), cp = $("#cp").value.trim(), rv = $("#rv").value.trim();
       if (!ADDR.test(cp) || !ADDR.test(rv)) { msg.innerHTML = `<span class="err">Enter the other party's and the reviewer's wallet addresses.</span>`; return; }
@@ -4079,6 +4077,22 @@ MY POLICY:
       <p class="small">This only adds a "page verified" badge next to your name. You are listed without it. Put the code below somewhere on your public page (your bio, or a note), then press the check.</p>
       <textarea id="${p}-code" readonly rows="3" style="width:100%">${esc(code)}</textarea>
       <div class="row"><button class="btn small ghost" id="${p}-copy" type="button">Copy the code</button><button class="btn small ghost" id="${p}-chk" type="button">Check my public page</button><span id="${p}-m4" class="small"></span></div></details></div>`;
+  /// On a form with a reviewer address: find who it is by itself (their signed profile, from this device or the relays) as soon as the address is typed or
+  /// picked, and show it. Nobody pastes codes. Returns a getter for the line added to the written terms ({line: ""} when no signed identity was found).
+  function autoIdentity(input, out) {
+    let cur = {addr: "", p: null};
+    const run = async () => {
+      const a = String(input.value || "").trim().toLowerCase();
+      if (!ADDR.test(a) || /^0x0+$/.test(a)) { cur = {addr: "", p: null}; out.innerHTML = ""; return; }
+      if (a === cur.addr) return; cur = {addr: a, p: null};
+      out.innerHTML = `<span class="small mute">Looking up who this is…</span>`;
+      const p = await lookup(a).catch(() => null); if (cur.addr !== a) return; cur.p = p;
+      out.innerHTML = p ? `<span class="rid"><span>✓ ${nameHtml(p)} <span class="badge ok">signed identity</span></span><span class="small mute">${link(p.url)}${p.disclosure ? " · Disclosed relationships: " + esc(p.disclosure) : ""}</span><span class="small mute">Their name and disclosure are added to the written terms, so both sides agree to the same person.</span></span>`
+        : `<span class="badge warn">address only</span> <span class="small mute">No signed identity was found for this address, so the other side will only see an address. You can still continue, or <a href="#directory">choose someone from the directory</a>.</span>`;
+    };
+    input.addEventListener("input", run); input.addEventListener("change", run); run();
+    return () => cur.p ? {line: termsLine(cur.p)} : {line: ""};
+  }
   /// #reviewer/passkey: a reviewer with only a passkey signs a profile (and can list themselves in the directory). No wallet needed.
   function passkeyPage() {
     const main = document.querySelector("#main"), $ = x => main.querySelector(x), P = window.TB_PASSKEYS;
@@ -4130,7 +4144,7 @@ MY POLICY:
   // Pages are drawn at different times; fill any [data-rid] span that appears.
   if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") { let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => decorate(document), 120); }).observe(document.documentElement, {childList: true, subtree: true}); }
 
-  const api = {recover, personalHash, statement, validate, makeCode, parse, termsLine, checkPage, publish, lookup, remember, decorate, profileCard, noteFor, PREFIX, tagOf, DIRECTORY_TAG, ARRANGEMENTS, today, availability, detailsHtml, ARR_LABEL, nameHtml, link, PREFIX2, idKey, digestPk, makeCodePk, parsePk, parseAny, codeOf, tagOfPk, lookupPk, passkeyPage};
+  const api = {autoIdentity, recover, personalHash, statement, validate, makeCode, parse, termsLine, checkPage, publish, lookup, remember, decorate, profileCard, noteFor, PREFIX, tagOf, DIRECTORY_TAG, ARRANGEMENTS, today, availability, detailsHtml, ARR_LABEL, nameHtml, link, PREFIX2, idKey, digestPk, makeCodePk, parsePk, parseAny, codeOf, tagOfPk, lookupPk, passkeyPage};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else window.TB_RID = api;
 })();
 
@@ -5454,7 +5468,7 @@ MY POLICY:
           <label class="field"><span>Time for the reviewer</span><select id="rw"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option></select></label>
         </div>
         <label class="field"><span>Written terms (optional)</span><textarea id="terms" rows="3" placeholder="Only a fingerprint of this text goes on-chain"></textarea></label>
-        <label class="field"><span>Reviewer's signed identity (recommended)</span><textarea id="rvp" rows="2" placeholder="Paste the reviewer's profile code (lgtie-reviewer1.…). They create it on their own reviewer page."></textarea><em class="small mute" id="rvpmsg"></em></label>
+        <div id="rvpmsg" class="small" aria-live="polite"></div>
         <div class="row"><button class="btn" id="go" type="button">Register the customer and propose</button></div><p id="msg" class="small"></p></div>`;
     if (prefill) $("#cc").value = prefill;
     // a deal link's payload fills in the written terms and the rules, and says what this is for
@@ -5464,9 +5478,7 @@ MY POLICY:
     try { const t = sessionStorage.getItem("lgtie.dealTerms"), r = Number(sessionStorage.getItem("lgtie.dealRule")); if (t) { $("#terms").value = t; sessionStorage.removeItem("lgtie.dealTerms"); }   // a deal link fills in the written terms and its rules
       if (r > 0 && !$("#rs").querySelector(`option[value="${r}"]`)) { $("#rs").insertAdjacentHTML("beforeend", `<option value="${r}">Rule set #${r}</option>`); } if (r > 0) { $("#rs").value = String(r); sessionStorage.removeItem("lgtie.dealRule"); } } catch (e) {}
     // The reviewer's identity line is added to the written terms, so it is part of what both sides fingerprint and accept.
-    const rvLine = () => { const code = $("#rvp").value.trim(); if (!code) return {line: ""}; const r = window.TB_RID.parse(code); if (!r.ok) return {error: r.error}; if (r.profile.address !== $("#rv").value.trim().toLowerCase()) return {error: "This profile belongs to a different wallet than the reviewer address above."}; return {line: window.TB_RID.termsLine(r.profile)}; };
-    const showLine = () => { const r = rvLine(), m = $("#rvpmsg"); m.className = "small " + (r.error ? "err" : "mute"); m.textContent = r.error ? r.error : r.line ? "Added to your terms, so both sides agree to it: " + r.line : ""; };
-    $("#rvp").oninput = showLine; $("#rv").oninput = showLine;
+    const rvLine = window.TB_RID.autoIdentity($("#rv"), $("#rvpmsg"));   // the reviewer's identity is found from the address: nothing to paste
     $("#go").onclick = async () => {
       const msg = $("#msg"), say = (t, cls) => { msg.className = "small " + (cls || "mute"); msg.textContent = t; };
       try {

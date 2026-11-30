@@ -274,6 +274,22 @@
       <p class="small">This only adds a "page verified" badge next to your name. You are listed without it. Put the code below somewhere on your public page (your bio, or a note), then press the check.</p>
       <textarea id="${p}-code" readonly rows="3" style="width:100%">${esc(code)}</textarea>
       <div class="row"><button class="btn small ghost" id="${p}-copy" type="button">Copy the code</button><button class="btn small ghost" id="${p}-chk" type="button">Check my public page</button><span id="${p}-m4" class="small"></span></div></details></div>`;
+  /// On a form with a reviewer address: find who it is by itself (their signed profile, from this device or the relays) as soon as the address is typed or
+  /// picked, and show it. Nobody pastes codes. Returns a getter for the line added to the written terms ({line: ""} when no signed identity was found).
+  function autoIdentity(input, out) {
+    let cur = {addr: "", p: null};
+    const run = async () => {
+      const a = String(input.value || "").trim().toLowerCase();
+      if (!ADDR.test(a) || /^0x0+$/.test(a)) { cur = {addr: "", p: null}; out.innerHTML = ""; return; }
+      if (a === cur.addr) return; cur = {addr: a, p: null};
+      out.innerHTML = `<span class="small mute">Looking up who this is…</span>`;
+      const p = await lookup(a).catch(() => null); if (cur.addr !== a) return; cur.p = p;
+      out.innerHTML = p ? `<span class="rid"><span>✓ ${nameHtml(p)} <span class="badge ok">signed identity</span></span><span class="small mute">${link(p.url)}${p.disclosure ? " · Disclosed relationships: " + esc(p.disclosure) : ""}</span><span class="small mute">Their name and disclosure are added to the written terms, so both sides agree to the same person.</span></span>`
+        : `<span class="badge warn">address only</span> <span class="small mute">No signed identity was found for this address, so the other side will only see an address. You can still continue, or <a href="#directory">choose someone from the directory</a>.</span>`;
+    };
+    input.addEventListener("input", run); input.addEventListener("change", run); run();
+    return () => cur.p ? {line: termsLine(cur.p)} : {line: ""};
+  }
   /// #reviewer/passkey: a reviewer with only a passkey signs a profile (and can list themselves in the directory). No wallet needed.
   function passkeyPage() {
     const main = document.querySelector("#main"), $ = x => main.querySelector(x), P = window.TB_PASSKEYS;
@@ -325,6 +341,6 @@
   // Pages are drawn at different times; fill any [data-rid] span that appears.
   if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") { let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => decorate(document), 120); }).observe(document.documentElement, {childList: true, subtree: true}); }
 
-  const api = {recover, personalHash, statement, validate, makeCode, parse, termsLine, checkPage, publish, lookup, remember, decorate, profileCard, noteFor, PREFIX, tagOf, DIRECTORY_TAG, ARRANGEMENTS, today, availability, detailsHtml, ARR_LABEL, nameHtml, link, PREFIX2, idKey, digestPk, makeCodePk, parsePk, parseAny, codeOf, tagOfPk, lookupPk, passkeyPage};
+  const api = {autoIdentity, recover, personalHash, statement, validate, makeCode, parse, termsLine, checkPage, publish, lookup, remember, decorate, profileCard, noteFor, PREFIX, tagOf, DIRECTORY_TAG, ARRANGEMENTS, today, availability, detailsHtml, ARR_LABEL, nameHtml, link, PREFIX2, idKey, digestPk, makeCodePk, parsePk, parseAny, codeOf, tagOfPk, lookupPk, passkeyPage};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else window.TB_RID = api;
 })();
