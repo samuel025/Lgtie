@@ -147,7 +147,7 @@
         <details><summary>Do I need a wallet to use a checker?</summary><p>No. Checking a claim needs no account and no wallet. Wallets are only for publishing and for cases.</p></details>
         <details><summary>What does the circuit add over a normal website?</summary><p>The rules are published as data on X Layer, so nobody can quietly change them, and anyone can re-run them for free.</p></details>
         <details><summary>Who decides a disputed answer?</summary><p>A reviewer both sides accepted in advance, with a deadline. If no decision comes in time, the case ends as no decision.</p></details>
-        <details><summary>Is it safe to rely on?</summary><p>It is a hackathon prototype. The contracts are unaudited and hold no funds. Treat results as a clear explanation of the rules, not legal advice.</p></details>
+        <details><summary>Is it safe to rely on?</summary><p>It is a hackathon prototype and the contracts are unaudited. LGtie never holds your money; only the optional reviewer fee escrow holds funds, by fixed rules, with no owner and at most 100 USDT each. Treat results as a clear explanation of the rules, not legal advice.</p></details>
       </div></div></section>
     <div class="wrap"><section class="panel finish">${art("ember")}<div><h2>Try it in a minute.</h2><div class="cta"><a class="btn" href="#check/warranty">Open the warranty checker <span class="arr">→</span></a></div></div></section></div>`;
     window.TB_HERO.mountHero(main.querySelector("#heroviz")); window.TB_HERO.countUps(main);
@@ -314,9 +314,9 @@
       <tr><td>A photo or file is faked</td><td>A fingerprint shows the file is unchanged since it was recorded.</td><td>Show the file is genuine.</td></tr>
       <tr><td>A rule set points at a fake processor</td><td>The site only shows rule sets it knows and checks custom ones against the official processor.</td><td>Protect someone calling the older V3 contract directly (known limitation F4). V4 accepts only the official processor.</td></tr>
     </tbody></table></div>
-    <p class="small mute">The full list, with tests, is in <a href="https://github.com/samuel025/Lgtie/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">docs/SECURITY.md</a>. The contracts are unaudited, hold no funds, and cannot be changed once deployed.</p>
+    <p class="small mute">The full list, with tests, is in <a href="https://github.com/samuel025/Lgtie/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">docs/SECURITY.md</a>. The contracts are unaudited and cannot be changed once deployed. Only the optional reviewer fee escrow holds funds, by fixed rules and with no owner.</p>
     </details>
-    <h2>Status</h2><p>Prototype built for the X Layer TapeOut Accelerate hackathon. The contracts are unaudited and hold no funds. This page currently computes checkers in your browser and confirms against the chain once a checker has been published.</p>`;
+    <h2>Status</h2><p>Prototype built for the X Layer TapeOut Accelerate hackathon. The contracts are unaudited. Only the optional reviewer fee escrow holds funds (no owner, fixed rules, at most 100 USDT each). This page currently computes checkers in your browser and confirms against the chain once a checker has been published.</p>`;
   }
 
   // ---------- motion: frosted header on scroll, scroll reveal, page entrance (all transform and opacity) ----------

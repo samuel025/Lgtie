@@ -421,8 +421,8 @@ main.hub{max-width:1100px}
 .more .menu a{padding:9px 12px;border-radius:9px;white-space:nowrap}.more .menu a::after{display:none}.more .menu a:hover,.more .menu a.on{background:rgba(0,0,0,.06)}
 .quick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:20px 0 4px}.quick b{font-size:13px;font-weight:500;color:var(--stone);margin-right:2px}
 .quick a{font-size:13px;padding:7px 14px;border:1px solid var(--warm,#ddd);border-radius:9999px;color:var(--ink);text-decoration:none;background:#fff;transition:background .2s,color .2s}.quick a:hover{background:var(--ink);color:#fff}
-.fcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:22px 28px;margin:0 0 26px}.fcols h5{margin:0 0 8px;font:500 13px/1.2 var(--sans);color:#000;letter-spacing:0}
-.fcols a{display:block;padding:4px 0;text-decoration:none;color:var(--ink)}.fcols a:hover{text-decoration:underline}
+.fcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));max-width:1100px;gap:22px 28px;margin:0 0 26px}.fcols h5{margin:0 0 8px;font:500 13px/1.2 var(--sans);color:#000;letter-spacing:0}
+.fnote{max-width:820px}.fcols a{display:block;padding:4px 0;text-decoration:none;color:var(--ink)}.fcols a:hover{text-decoration:underline}
 @media(max-width:700px){.more .menu{left:0;right:auto}}
 
 /* the templates page */
@@ -474,7 +474,7 @@ html[lang^="zh"] .btn,html[lang^="zh"] input,html[lang^="zh"] select,html[lang^=
 <header><div class="bar"><a class="brand" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="7" fill="#111"/><path d="M6.5 6.5h5a5.5 5.5 0 010 11h-5z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="19.2" cy="12" r="1.5" fill="none" stroke="#fff" stroke-width="1.5"/></svg>LGtie</a>
 <nav id="nav"><a href="#about" data-k="about">How it works</a><a href="#templates" data-k="templates">Templates</a><a href="#check/warranty" data-k="check">Try a claim check</a><a href="#for-business" data-k="for-business">For businesses</a><a href="#directory" data-k="directory">Reviewers</a><a href="#mine" data-k="mine">My cases</a><details class="more"><summary>More</summary><div class="menu"><a href="#build" data-k="build">Build a checker</a><a href="#agree" data-k="agree">Make an agreement</a><a href="#inbox" data-k="inbox">Inbox</a><a href="#reviewer" data-k="reviewer">Reviewer records</a><a href="#reviewer/passkey" data-k="reviewer">Become a reviewer</a><a href="#pricing" data-k="pricing">Pricing</a><a href="#verify" data-k="verify">Verify a circuit</a><a href="#join" data-k="join">Get a passkey</a></div></details><a class="pill" href="#case/1">See a real case</a></nav></div></header>
 <main id="main"></main>
-<footer><div class="wrap"><div class="fcols"><div><h5>Use it</h5><a href="#check/warranty">Try a claim check</a><a href="#case/1">See a real case</a><a href="#mine">My cases</a><a href="#join">Get a passkey</a><a href="#templates">Templates</a></div><div><h5>For businesses</h5><a href="#for-business">For businesses</a><a href="#build">Build a checker</a><a href="#agree">Make an agreement</a><a href="#pk/agree">Invite a customer</a><a href="#inbox">Inbox</a><a href="embed-demo.html">Put it on your website</a></div><div><h5>Check and trust</h5><a href="#about">How it works</a><a href="#reviewer">Reviewer records</a><a href="#rules">Published rule sets</a><a href="#pricing">Pricing</a><a href="#verify">Verify a circuit</a><a href="https://github.com/samuel025/Lgtie" target="_blank" rel="noopener noreferrer">Source code and docs</a><a href="https://github.com/samuel025/Lgtie/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security notes</a></div></div><div><b style="color:#000">LGtie</b> is a hackathon prototype for X Layer. Contracts are unaudited and hold no funds. Results show how a published policy applies to the answers given; they do not prove the answers are true.</div></div></footer>
+<footer><div class="wrap"><div class="fcols"><div><h5>Get started</h5><a href="#deal/warranty">Send a deal link</a><a href="#templates">Pick a template</a><a href="#check/warranty">Try a claim check</a><a href="#case/1">See a real case</a></div><div><h5>Your cases</h5><a href="#mine">My cases</a><a href="#cards">My signed cards</a><a href="#join">Get a passkey (no wallet)</a></div><div><h5>Reviewers</h5><a href="#directory">Find a reviewer</a><a href="#reviewer/passkey">Become a reviewer</a><a href="#reviewer">Reviewer records</a><a href="https://github.com/samuel025/Lgtie/blob/main/docs/ESCROW-DESIGN.md" target="_blank" rel="noopener noreferrer">How fee escrow works</a></div><div><h5>Businesses</h5><a href="#for-business">What a business can do</a><a href="#pk/agree">Invite a customer</a><a href="#inbox">Inbox</a><a href="#build">Write your own rules</a><a href="embed-demo.html">Put it on your website</a><a href="#pricing">Pricing</a></div><div><h5>Check it yourself</h5><a href="#about">How it works</a><a href="#rules">Published rules</a><a href="#verify">Check rules on X Layer</a><a href="https://github.com/samuel025/Lgtie" target="_blank" rel="noopener noreferrer">Source code and docs</a><a href="https://github.com/samuel025/Lgtie/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security notes</a></div></div><div class="fnote"><b style="color:#000">LGtie</b> is a hackathon prototype on X Layer, and its contracts are unaudited. LGtie never holds your money. The only contract that holds funds is the optional reviewer fee escrow: it has no owner, follows fixed rules and caps each escrow at 100 USDT (beta). Results show how the agreed rules apply to the answers given; they do not prove the answers are true.</div></div></footer>
 <script>/* zh.js */
 // Chinese translations for the app (see lang.js). `dict` maps an exact English string to Chinese; `patterns` handle text with numbers and names;
 // strings of 6+ characters are also replaced inside longer text. English stays the source of truth: rule text, circuits and on-chain data are never changed.
@@ -693,10 +693,10 @@ window.TB_ZH = {
  "Who decides a disputed answer?": "有争议的答案由谁裁决？",
  "A reviewer both sides accepted in advance, with a deadline. If no decision comes in time, the case ends as no decision.": "由双方事先认可的审核人在期限内裁决。如果没有按时作出裁决，案件以“无决定”结束。",
  "Is it safe to rely on?": "可以放心依赖吗？",
- "It is a hackathon prototype. The contracts are unaudited and hold no funds. Treat results as a clear explanation of the rules, not legal advice.": "这是黑客松原型。合约未经审计，也不持有资金。请把结果当作对规则的清晰说明，而非法律意见。",
+ "It is a hackathon prototype and the contracts are unaudited. LGtie never holds your money; only the optional reviewer fee escrow holds funds, by fixed rules, with no owner and at most 100 USDT each. Treat results as a clear explanation of the rules, not legal advice.": "这是黑客松原型，合约未经审计。LGtie 从不持有你的钱；只有可选的审核人费用托管会持有资金，它按固定规则运行，没有所有者，每笔最多 100 USDT。请把结果当作对规则的清晰说明，而不是法律意见。",
  "Try it in a minute.": "一分钟就能试用。",
  "Open the warranty checker": "打开保修检查器",
- "is a hackathon prototype for X Layer. Contracts are unaudited and hold no funds. Results show how a published policy applies to the answers given; they do not prove the answers are true.": "是为 X Layer 做的黑客松原型。合约未经审计，不持有资金。结果只说明已公布的政策如何适用于所给答案，并不证明这些答案属实。",
+ "is a hackathon prototype for X Layer. Contracts are unaudited and hold no funds. Results show how a published policy applies to the answers given; they do not prove the answers are true.": "是为 X Layer 做的黑客松原型。合约未经审计。已公布的政策如何适用于所给答案，并不证明这些答案属实。",
  "Verify a circuit": "核验电路",
  "Reviewer records": "审核人记录",
  "Reviewers": "审核人",
@@ -770,8 +770,8 @@ window.TB_ZH = {
  "The site only shows rule sets it knows and checks custom ones against the official processor.": "网站只展示它认识的规则集，并将自定义规则集与官方处理器进行核对。",
  "Protect someone calling the older V3 contract directly (known limitation F4). V4 accepts only the official processor.": "无法保护直接调用较早 V3 合约的人（已知限制 F4）。V4 只接受官方处理器。",
  "The full list, with tests, is in": "完整列表及测试见",
- ". The contracts are unaudited, hold no funds, and cannot be changed once deployed.": "。合约未经审计，不持有资金，部署后无法更改。",
- "Prototype built for the X Layer TapeOut Accelerate hackathon. The contracts are unaudited and hold no funds. This page currently computes checkers in your browser and confirms against the chain once a checker has been published.": "为 X Layer TapeOut Accelerate 黑客松打造的原型。合约未经审计，不持有资金。本页目前在你的浏览器中计算检查器，待检查器发布后再与链上结果核对。",
+ ". The contracts are unaudited and cannot be changed once deployed. Only the optional reviewer fee escrow holds funds, by fixed rules and with no owner.": "。合约未经审计，部署后无法更改。只有可选的审核人费用托管持有资金，它按固定规则运行，没有所有者。",
+ "Prototype built for the X Layer TapeOut Accelerate hackathon. The contracts are unaudited. Only the optional reviewer fee escrow holds funds (no owner, fixed rules, at most 100 USDT each). This page currently computes checkers in your browser and confirms against the chain once a checker has been published.": "为 X Layer TapeOut Accelerate 黑客松打造的原型。合约未经审计。只有可选的审核人费用托管持有资金（没有所有者，固定规则，每笔最多 100 USDT）。本页目前在你的浏览器中计算检查器，待检查器发布后再与链上结果核对。",
  "Find out whether a repair would be covered before you file a claim.": "在提交理赔之前，先查明维修是否在保修范围内。",
  "See how the rules decide": "看看规则如何得出结论",
  "Each dot is one small step in the checker. Dark means yes and light means no. Answer every question to watch the answer flow through. This runs on your device, using the same 39 steps that are stored on the public network.": "每个圆点代表检查器中的一个小步骤。深色表示“是”，浅色表示“否”。回答完所有问题，就能看到答案如何一步步流转。这一切都在你的设备上运行，使用的正是存放在公共网络上的同样 39 个步骤。",
@@ -1454,6 +1454,21 @@ window.TB_ZH = {
  "More": "更多",
  "Jump to": "快速前往",
  "Use it": "使用",
+ "Get started": "开始使用",
+ "Send a deal link": "发送交易链接",
+ "Pick a template": "选择模板",
+ "Your cases": "我的记录",
+ "My signed cards": "我签署的卡片",
+ "Get a passkey (no wallet)": "获取通行密钥（无需钱包）",
+ "Find a reviewer": "寻找审核人",
+ "How fee escrow works": "费用托管如何运作",
+ "Businesses": "企业",
+ "What a business can do": "企业能做什么",
+ "Write your own rules": "编写你自己的规则",
+ "Check it yourself": "自己核对",
+ "Published rules": "已公布的规则",
+ "Check rules on X Layer": "在 X Layer 上核对规则",
+ "is a hackathon prototype on X Layer, and its contracts are unaudited. LGtie never holds your money. The only contract that holds funds is the optional reviewer fee escrow: it has no owner, follows fixed rules and caps each escrow at 100 USDT (beta). Results show how the agreed rules apply to the answers given; they do not prove the answers are true.": "是 X Layer 上的黑客松原型，合约未经审计。LGtie 从不持有你的钱。唯一持有资金的合约是可选的审核人费用托管：它没有所有者，按固定规则运行，每笔托管上限 100 USDT（测试版）。结果只说明约定的规则如何适用于所给答案，并不证明这些答案属实。",
  "Check and trust": "核对与信任",
  "Source code and docs": "源代码与文档",
  "Security notes": "安全说明",
@@ -5823,7 +5838,7 @@ MY POLICY:
         <details><summary>Do I need a wallet to use a checker?</summary><p>No. Checking a claim needs no account and no wallet. Wallets are only for publishing and for cases.</p></details>
         <details><summary>What does the circuit add over a normal website?</summary><p>The rules are published as data on X Layer, so nobody can quietly change them, and anyone can re-run them for free.</p></details>
         <details><summary>Who decides a disputed answer?</summary><p>A reviewer both sides accepted in advance, with a deadline. If no decision comes in time, the case ends as no decision.</p></details>
-        <details><summary>Is it safe to rely on?</summary><p>It is a hackathon prototype. The contracts are unaudited and hold no funds. Treat results as a clear explanation of the rules, not legal advice.</p></details>
+        <details><summary>Is it safe to rely on?</summary><p>It is a hackathon prototype and the contracts are unaudited. LGtie never holds your money; only the optional reviewer fee escrow holds funds, by fixed rules, with no owner and at most 100 USDT each. Treat results as a clear explanation of the rules, not legal advice.</p></details>
       </div></div></section>
     <div class="wrap"><section class="panel finish">${art("ember")}<div><h2>Try it in a minute.</h2><div class="cta"><a class="btn" href="#check/warranty">Open the warranty checker <span class="arr">→</span></a></div></div></section></div>`;
     window.TB_HERO.mountHero(main.querySelector("#heroviz")); window.TB_HERO.countUps(main);
@@ -5990,9 +6005,9 @@ MY POLICY:
       <tr><td>A photo or file is faked</td><td>A fingerprint shows the file is unchanged since it was recorded.</td><td>Show the file is genuine.</td></tr>
       <tr><td>A rule set points at a fake processor</td><td>The site only shows rule sets it knows and checks custom ones against the official processor.</td><td>Protect someone calling the older V3 contract directly (known limitation F4). V4 accepts only the official processor.</td></tr>
     </tbody></table></div>
-    <p class="small mute">The full list, with tests, is in <a href="https://github.com/samuel025/Lgtie/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">docs/SECURITY.md</a>. The contracts are unaudited, hold no funds, and cannot be changed once deployed.</p>
+    <p class="small mute">The full list, with tests, is in <a href="https://github.com/samuel025/Lgtie/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">docs/SECURITY.md</a>. The contracts are unaudited and cannot be changed once deployed. Only the optional reviewer fee escrow holds funds, by fixed rules and with no owner.</p>
     </details>
-    <h2>Status</h2><p>Prototype built for the X Layer TapeOut Accelerate hackathon. The contracts are unaudited and hold no funds. This page currently computes checkers in your browser and confirms against the chain once a checker has been published.</p>`;
+    <h2>Status</h2><p>Prototype built for the X Layer TapeOut Accelerate hackathon. The contracts are unaudited. Only the optional reviewer fee escrow holds funds (no owner, fixed rules, at most 100 USDT each). This page currently computes checkers in your browser and confirms against the chain once a checker has been published.</p>`;
   }
 
   // ---------- motion: frosted header on scroll, scroll reveal, page entrance (all transform and opacity) ----------
