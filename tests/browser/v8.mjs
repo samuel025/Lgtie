@@ -96,7 +96,7 @@ ok("the same card cannot be recorded twice", await (async () => { const r2 = awa
 // ---- 6. Amina opens a case by passkey; someone else submits it
 await go(A.p, "#mine"); await click(A.p, "#find");
 ok("her passkey finds the agreement", await until(async () => /Agreement #1/.test(await T(A.p, "#ags")) && !!(await A.p.$('[data-act="open"]'))), await T(A.p, "#list"));
-ok("it says no reviewer is named yet", /No reviewer is named yet/.test(await T(A.p, "#ags")));
+ok("it says no reviewer is named yet", /Not named yet/.test(await T(A.p, "#ags")));
 await click(A.p, '[data-act="open"]');
 ok("she signs the opening of a case", await until(async () => !!(await A.p.$("#ags .act #cplink"))), await T(A.p, "#ags"));
 await submit(await A.p.$eval("#ags .act #cplink", e => e.dataset.link));

@@ -43,6 +43,7 @@ const wallet = async (hash, acct = RELAYER) => { const ctx = await b.createBrows
 const submit = async link => { const r = await wallet(link.slice(link.indexOf("#"))); const good = await until(async () => !(await r.$eval("#go", e => e.disabled).catch(() => true))); if (good) { await click(r, "#go"); await until(async () => /Submitted/.test(await T(r, "#done"))); } const out = await T(r, "main"); await r.close(); return out; };
 const answers = (p, noIdx) => p.evaluate(n => document.querySelectorAll("#cs .qs .yn").forEach((g, i) => g.querySelector(`button[data-v="${i === n ? 0 : 1}"]`).click()), noIdx ?? -1);
 
+const AG0 = Number(read(AG4, "count()(uint256)")), AGN = AG0 + 1;   // the live registry already holds real agreements
 const S = await phone(), A = await phone(), STRANGER = await phone(), RV = await phone();
 // ---- 1. Samuel makes a deal link as a signed card: a passkey on his phone, no wallet
 await go(S.p, "#deal/warranty");
@@ -66,7 +67,7 @@ await click(A.p, "#dd-go");
 ok("one tap signs the card and gives her a reply to send", await until(async () => /I have signed/.test(await A.p.$eval("#dd-msg", e => e.value).catch(() => ""))), await T(A.p, "#dd-out"));
 const reply = await A.p.$eval("#dd-msg", e => e.value), replyLink = reply.split(": ").pop();
 ok("the reply is a card link and says nothing goes on X Layer unless there is a dispute", /#card\/[A-Za-z0-9_-]+$/.test(replyLink) && /Nothing is recorded on X Layer unless there is a dispute/.test(await T(A.p, "#dd-out")));
-ok("nothing is on-chain: no wallet, no fee", read(AG4, "count()(uint256)") === "0");
+ok("nothing is on-chain: no wallet, no fee", read(AG4, "count()(uint256)") === String(AG0));
 
 // ---- 3. Samuel signs second; a stranger cannot take his place
 const st = STRANGER.p; await go(st, replyLink.slice(replyLink.indexOf("#")));
@@ -77,7 +78,7 @@ ok("her signature shows as valid", /Amina[\s\S]*Signed/.test(await T(S.p, "main"
 await click(S.p, "#cd-sign");
 ok("he signs and gets the finished card to send back", await until(async () => /our agreement is signed/.test(await S.p.$eval("#cd-msgbox", e => e.value).catch(() => ""))), await T(S.p, "main"));
 const finalLink = (await S.p.$eval("#cd-msgbox", e => e.value)).split(": ").pop();
-ok("still nothing on-chain", read(AG4, "count()(uint256)") === "0");
+ok("still nothing on-chain", read(AG4, "count()(uint256)") === String(AG0));
 
 // ---- 4. Amina opens the finished card; tampering is caught
 await go(A.p, finalLink.slice(finalLink.indexOf("#")));
@@ -92,16 +93,16 @@ ok("the finished card is saved on her phone", await until(async () => /Laptop re
 const rec = await wallet(finalLink.slice(finalLink.indexOf("#")));
 ok("anyone with a wallet can record the card", await until(async () => !!(await rec.$("#cd-rec"))), await T(rec, "main"));
 await click(rec, "#cd-rec");
-ok("it is recorded as agreement #1, already in force", await until(async () => /agreement #1/.test(await T(rec, "main"))), await T(rec, "main"));
+ok("it is recorded as the next agreement, already in force", await until(async () => new RegExp("agreement #" + AGN + "\\b").test(await T(rec, "main"))), await T(rec, "main"));
 await rec.close();
-const ag = await words(AG4, "get(uint256)", 1);
+const ag = await words(AG4, "get(uint256)", AGN);
 ok("on-chain it is an agreement between two new passkey accounts with no wallets, accepted at once, with no reviewer", ag(0) === 0n && ag(1) > 0n && ag(2) === 0n && ag(3) > 0n && ag(10) > 0n && ag(6) === 0n);
 ok("the same card cannot be recorded twice", await (async () => { const r2 = await wallet(finalLink.slice(finalLink.indexOf("#"))); const good = await until(async () => /recorded on X Layer as/.test(await T(r2, "main"))); await r2.close(); return good; })());
 
 // ---- 6. Amina opens a case by passkey; someone else submits it
 await go(A.p, "#mine"); await click(A.p, "#find");
-ok("her passkey finds the agreement", await until(async () => /Agreement #1/.test(await T(A.p, "#ags")) && !!(await A.p.$('[data-act="open"]'))), await T(A.p, "#list"));
-ok("it says no reviewer is named yet", /No reviewer is named yet/.test(await T(A.p, "#ags")));
+ok("her passkey finds the agreement", await until(async () => new RegExp("Agreement #" + AGN + "\\b").test(await T(A.p, "#ags")) && !!(await A.p.$('[data-act="open"]'))), await T(A.p, "#list"));
+ok("it says no reviewer is named yet", /Not named yet/.test(await T(A.p, "#ags")));
 await click(A.p, '[data-act="open"]');
 ok("she signs the opening of a case", await until(async () => !!(await A.p.$("#ags .act #cplink"))), await T(A.p, "#ags"));
 await submit(await A.p.$eval("#ags .act #cplink", e => e.dataset.link));
@@ -187,7 +188,7 @@ ok("the reasons are recorded against his account", (await words(CASES, "evidence
 
 // ---- 13. what everyone sees
 await go(A.p, "#pk/case/1");
-ok("the public case page names the passkey reviewer, accepted, with the fee terms fingerprint, and shows it decided", await until(async () => new RegExp("passkey account #" + RID).test(await T(A.p, "main")) && /accepted/.test(await T(A.p, "main")) && /fee terms/.test(await T(A.p, "main")) && /Decided/.test(await T(A.p, "main"))), await T(A.p, "main"));
+ok("the public case page names the passkey reviewer, accepted, with the fee terms fingerprint, and shows it decided", await until(async () => new RegExp("passkey account #" + RID, "i").test(await T(A.p, "main")) && /accepted by the reviewer/i.test(await T(A.p, "main")) && /fee terms/i.test(await T(A.p, "main")) && /Decided/.test(await T(A.p, "main"))), await T(A.p, "main"));
 
 // ---- 14. the billing contract: the first case contract was added at once, and nothing else can charge
 ok("the new billing contract has the case contract active and the no-delay door closed", read(BILL, "caseState(address)(uint8)", CASES) === "2" && read(BILL, "bootstrapped()(bool)") === "true");

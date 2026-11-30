@@ -190,7 +190,7 @@
     const bits = [p.regions && `Regions they know: ${esc(p.regions)}`, arr.length && `Fee: ${arr.join("; ")}`, p.max && `Most cases at once: ${esc(p.max)}`, p.response && `Typical response: ${esc(p.response)}`].filter(Boolean);
     return (av || bits.length) ? `<p class="small">${av}${av && bits.length ? " · " : ""}${bits.join(" · ")} <span class="mute">(the reviewer's own statement, not checked by LGtie)</span></p>` : "";
   }
-  const extraHtml = p => (p.disclosure ? `<span class="small">Disclosed: ${esc(p.disclosure)}</span> ` : "") + (p.specialty ? `<span class="small">Specialty: ${esc(p.specialty)}</span> ` : "") + (p.fee ? `<span class="small">Fee: ${esc(p.fee)}</span>` : "");
+  const extraHtml = p => [p.specialty && "Specialty: " + esc(p.specialty), p.fee && "Fee: " + esc(p.fee)].filter(Boolean).join(" · ");
   // Fill every <span data-rid="0x…"> on the page with the reviewer's name (or a note that only an address is known).
   async function decorate(root) {
     for (const el of root.querySelectorAll("[data-consent]")) {
@@ -203,8 +203,9 @@
       el.innerHTML = `<span class="small mute">looking for a signed identity…</span>`;
       lookup(addr).then(p => {
         if (!el.isConnected) return;
-        el.innerHTML = p ? `${nameHtml(p)} <span class="badge ok">identity signed by this wallet</span> <span class="small">${link(p.url)}</span>${extraHtml(p) ? "<br>" + extraHtml(p) : ""}`
-          : `<span class="badge warn">address only</span> <span class="small mute">no signed identity found. <a href="#reviewer/${addr}">Ask the reviewer to add one</a>.</span>`;
+        const shortForm = el.hasAttribute("data-rid-short");
+        el.innerHTML = p ? `<span class="rid"><span>${nameHtml(p)} <span class="badge ok">signed identity</span></span>${shortForm ? "" : `<span class="small mute">${link(p.url)}${extraHtml(p) ? " · " + extraHtml(p) : ""}</span>${p.disclosure ? `<span class="small mute">Disclosed relationships: ${esc(p.disclosure)}</span>` : ""}`}</span>`
+          : shortForm ? `<span class="badge warn">address only</span>` : `<span class="badge warn">address only</span> <span class="small mute">no signed identity found. <a href="#reviewer/${addr}">Ask the reviewer to add one</a>.</span>`;
       });
     }
   }

@@ -49,7 +49,7 @@ ok("an accepted agreement offers no withdrawal and says it cannot change", !(awa
 // ---- B. a case under the agreement: reviewer agreed in advance
 await p.click("#odp"); ok("opening a dispute under the agreement leads to the case", await until(async () => /^#case\/\d+$/.test(await p.evaluate(() => location.hash))), await T("#am"));
 const hC = await p.evaluate(() => location.hash); await until(async () => /Waiting for answers/.test(await T("main")));
-ok("the case shows its agreement and an advance-agreed reviewer", new RegExp(`Agreement #${agId}`).test(await T("main")) && /Agreed in advance under the agreement/.test(await T("main")) && /opener accepted ✓, other side accepted ✓/.test(await T("main")), (await T("main")).slice(0, 400));
+ok("the case shows its agreement and an advance-agreed reviewer", new RegExp(`Agreement #${agId}`).test(await T("main")) && /agreed in advance under the agreement/.test(await T("main")) && /the side that opened it accepted ✓ · the other side accepted ✓/.test(await T("main")), (await T("main")).slice(0, 400));
 ok("the filer sees only their own answer form, never the decider's", !!(await p.$('[data-form="filer"]')) && !(await p.$('[data-form="decider"]')));
 // ---- C. evidence: a real file is hashed in the browser
 const file = "/tmp/lgtie-evidence.bin"; fs.writeFileSync(file, "photo bytes of the damaged unit"); const want = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -75,7 +75,7 @@ await until(async () => /Nothing for your wallet/.test(await T("main")));
 await as(SHOP, hC); await connect(); await p.waitForSelector('[data-form="decider"]'); await answerAll("decider", 4);
 ok("a dispute waits for the reviewer", await until(async () => /Waiting for the reviewer/.test(await T("main"))));
 await as(REV, "#inbox"); await p.click("#ibc").catch(() => {});
-ok("the reviewer's inbox also lists wallet cases waiting for their decision", await until(async () => /Waiting for your decision/.test(await T("#ibl")) && /wallet case/.test(await T("#ibl")) && !!(await p.$('#ibl a[href^="#case/"]'))), await T("#ibl"));
+ok("the reviewer's inbox also lists wallet cases waiting for their decision", await until(async () => /Waiting for your decision/.test(await T("#ibl")) && /wallet case/.test(await T("#ibl")) && !!(await p.$('#ibl a[href^="#case/"]')), 120000), await T("#ibl"));   // reading every case contract is slow on a local fork
 await as(REV, hC); await connect(); await p.waitForSelector('[data-form="review"]');
 ok("the agreed reviewer can decide at once, and sees only the disputed question", (await p.$$('[data-form="review"] .yn')).length === 1 && !!(await p.$("#evf")));
 // blind review: the reviewer sees Side A and Side B, not who they are
@@ -114,7 +114,7 @@ const hD = await p.evaluate(() => location.hash); await until(async () => /Waiti
 await p.type("#hop", HELPER); await p.click("#hset"); ok("the filer names a helper", await until(async () => new RegExp("Current helper: 0x7e57…0b01").test(await T("main"))), await T("#hmsg"));
 await as(HELPER, hD); await connect(); await until(async () => !!(await p.$('[data-form="filer"]')));
 ok("the filer's helper can answer for the filer only", !!(await p.$('[data-form="filer"]')) && !(await p.$('[data-form="decider"]')));
-await answerAll("filer"); ok("the helper's answer is recorded for the filer", await until(async () => (await p.$$eval("tbody tr td:nth-child(2)", e => e.every(x => x.innerText === "Yes")))));
+await answerAll("filer"); ok("the helper's answer is recorded for the filer", await until(async () => (await p.$$eval(".ctab tbody tr td:nth-child(2)", e => e.every(x => x.innerText === "Yes")))));
 // ---- F. nobody wins by default
 await as(BUYER, "#case"); await p.type("#dec", SHOP); await p.type("#rev", REV2); await p.select("#aw", "1"); await p.click("#open"); await until(async () => /^#case\/\d+$/.test(await p.evaluate(() => location.hash)) && (await p.evaluate(() => location.hash)) !== hD);
 const hE = await p.evaluate(() => location.hash); await arpc("evm_increaseTime", [2 * 86400]); await arpc("evm_mine", []);

@@ -55,7 +55,7 @@ ok("it also gives the business a ready message to tell her it is set up, with Wh
 // ---- 3. Maya finds her agreement with her passkey, and the page proves the account is hers.
 await as("", "#mine"); await p.click("#find");
 ok("the page confirms her passkey controls the account", await until(async () => /Account #1 is controlled by your passkey/.test(await T("#fm"))), await T("#fm"));
-ok("she sees the agreement waiting for her", await until(async () => /Agreement #1/.test(await T("#ags"))) && !!(await p.$('[data-act="accept"]')), await T("#list"));
+ok("she sees the agreement waiting for her", await until(async () => /Agreement #1/.test(await T("#ags"))) && !!(await p.$('[data-act="accept"]')), await T("#list")); await w(3000); await shot("agreement-waiting");
 await p.click('[data-act="accept"]');
 ok("she signs the acceptance and the button is gone, with the waiting status shown", await until(async () => !!(await p.$("#cplink"))) && (await p.$eval('[data-act="accept"]', e => e.hidden)) && /Signed\. Not final/.test(await T("#ags .badge")), await T("#ags"));
 ok("her phone posts it to the business's inbox automatically", await until(async () => /Sent to the other side's inbox \(1 relay\)/.test(await T("#inboxst"))), await T("#packbox"));
