@@ -135,12 +135,12 @@ const RID = Number(read(PKA, "count()(uint256)")); ok("his passkey is an account
 
 // ---- 9. Amina proposes him with fee terms
 await go(A.p, "#mine"); await click(A.p, "#find");
-ok("her case offers the appointment form with who-pays choices and the directory", await until(async () => !!(await A.p.$('#cs [data-ap="propose"]')) && !!(await A.p.$("#cs [data-dirpick]")) && /who pays the reviewer/i.test(await T(A.p, "#cs"))), await T(A.p, "#cs"));
-await A.p.$eval("#ap-rv-1", (e, v) => { e.value = v; }, "#" + RID); await A.p.select("#cs .ap-arr", "sponsored"); await A.p.$eval("#cs .ap-amt", e => { e.value = "20 USDT"; }); await A.p.$eval("#cs .ap-how", e => { e.value = "USDT to his wallet"; });
+ok("her case offers the appointment form with who-pays choices and the directory", await until(async () => !!(await A.p.$('#cs [data-ap="propose"]')) && !!(await A.p.$("#cs [data-dirpick]")) && /The reviewer.s fee/i.test(await T(A.p, "#cs"))), await T(A.p, "#cs"));
+await A.p.$eval("#ap-rv-1", (e, v) => { e.value = v; }, "#" + RID); await A.p.select("#cs .ap-arr", "volunteer");
 await click(A.p, '#cs [data-ap="propose"]');
 ok("she signs the proposal and gets the fee terms text to send", await until(async () => !!(await A.p.$("#cs .rv-out #cplink")) && !!(await A.p.$("#cs .rv-out textarea"))), await T(A.p, "#cs .rv-out"));
 const terms = await A.p.$eval("#cs .rv-out textarea", e => e.value);
-ok("the terms say who the reviewer is, who pays, the amount, and that LGtie holds nothing", new RegExp("Reviewer: passkey account #" + RID).test(terms) && /paid by the business \(20 USDT\)/.test(terms) && /LGtie does not hold it and cannot enforce it/.test(terms), terms);
+ok("the terms say who the reviewer is, that he volunteers, that the customer never pays, and that LGtie holds nothing", new RegExp("Reviewer: passkey account #" + RID).test(terms) && /Fee: none \(the reviewer volunteers\)/.test(terms) && /The customer does not pay the reviewer/.test(terms) && /LGtie holds nothing and takes nothing/.test(terms), terms);
 await submit(await A.p.$eval("#cs .rv-out #cplink", e => e.dataset.link));
 const a1 = await words(CASES, "get(uint256)", 1);
 ok("on-chain: the reviewer is the passkey account, the terms fingerprint is recorded, and only Amina has approved", a1(6) === BigInt(RID) && a1(5) === 0n && a1(27) !== 0n && a1(22) === 1n && a1(23) === 0n && a1(26) === 1n, [a1(5), a1(6), a1(22), a1(23), a1(26)].join(","));
@@ -163,22 +163,15 @@ ok("both sides have approved, and the reviewer cannot decide yet because he has 
 // ---- 11. the reviewer, with only a passkey, checks the terms and accepts
 await go(RV.p, "#mine"); await click(RV.p, "#find");
 ok("Rafi's passkey finds the case where he is the reviewer", await until(async () => /you are the reviewer/.test(await T(RV.p, "#cs")) && /Both sides approved you/.test(await T(RV.p, "#cs"))), await T(RV.p, "#cs"));
-await click(RV.p, '#cs [data-rc="accept"]');
-ok("he cannot accept before checking the fee terms", await until(async () => /Paste the exact fee terms first/.test(await T(RV.p, "#cs .rc-out"))), await T(RV.p, "#cs .rc-out"));
+ok("he cannot accept before checking the fee terms: the button stays locked and says why", await until(async () => /Paste the fee terms you were sent/.test(await T(RV.p, "#cs .ap-feest"))) && await RV.p.$eval('#cs [data-rc="accept"]', b => b.disabled), await T(RV.p, "#cs .ap-feest"));
 await RV.p.$eval("#cs .ap-paste", (e, t) => { e.value = t; e.dispatchEvent(new Event("input")); }, terms);
 ok("the terms he was sent match what is recorded", await until(async () => /These are the terms recorded on-chain/.test(await T(RV.p, "#cs .ap-check"))));
+ok("as a volunteer he can accept at once", await until(async () => /You volunteer: there is no fee/.test(await T(RV.p, "#cs .ap-feest")) && !(await RV.p.$eval('#cs [data-rc="accept"]', b => b.disabled))), await T(RV.p, "#cs .ap-feest"));
 await click(RV.p, '#cs [data-rc="accept"]');
 ok("he signs the acceptance", await until(async () => !!(await RV.p.$("#cs .rc-out [data-cp]"))), await T(RV.p, "#cs .rc-out"));
 await submit(await RV.p.$eval("#cs .rc-out [data-cp]", e => e.dataset.link));
 const a3 = await words(CASES, "get(uint256)", 1);
-ok("on-chain he has accepted, not as a volunteer", a3(24) === 1n && a3(25) === 0n);
-// ---- 11b. paid directly: he confirms he has been paid (free, no transaction) and both sides can see it
-await go(RV.p, "#mine"); await click(RV.p, "#find");
-ok("his card offers 'I've been paid'", await until(async () => !!(await RV.p.$("#cs [data-paid]"))), await T(RV.p, "#cs"));
-await click(RV.p, "#cs [data-paid]");
-ok("he confirms it with his passkey", await until(async () => /You confirmed you have been paid/.test(await T(RV.p, "#cs"))), await T(RV.p, "#cs"));
-await go(A.p, "#mine"); await click(A.p, "#find");
-ok("Amina's case card shows that the reviewer confirmed payment, checked against his passkey account", await until(async () => /Reviewer confirmed payment received/.test(await T(A.p, "#cs"))), await T(A.p, "#cs"));
+ok("on-chain he has accepted, as a volunteer (the terms said so)", a3(24) === 1n && a3(25) === 1n);
 
 // ---- 12. he decides the disputed question and records his reasons, both by signature
 await go(RV.p, "#mine"); await click(RV.p, "#find");
@@ -201,7 +194,7 @@ ok("the reasons are recorded against his account", (await words(CASES, "evidence
 
 // ---- 13. what everyone sees
 await go(A.p, "#pk/case/1");
-ok("the public case page says the reviewer confirmed payment", await until(async () => /Reviewer confirmed payment received/.test(await T(A.p, "#paidst"))), await T(A.p, "#paidst"));
+ok("the public case page says the reviewer volunteered", await until(async () => /The reviewer volunteered: no fee/.test(await T(A.p, "#paidst"))), await T(A.p, "#paidst"));
 ok("the public case page names the passkey reviewer, accepted, with the fee terms fingerprint, and shows it decided", await until(async () => new RegExp("passkey account #" + RID, "i").test(await T(A.p, "main")) && /accepted by the reviewer/i.test(await T(A.p, "main")) && /fee terms/i.test(await T(A.p, "main")) && /Decided/.test(await T(A.p, "main"))), await T(A.p, "main"));
 
 // ---- 14. the billing contract: the first case contract was added at once, and nothing else can charge

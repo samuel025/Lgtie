@@ -16,6 +16,9 @@ The first deployment (`0xec7D…F16D`) required fee terms on the case, so it cou
 - Settlement only records the outcome; `payReviewer` and `refund` send the money (pull payments, one recipient cannot block another), guarded against reentrancy, and a token that delivers less than asked is refused.
 - **One thing a reviewer must check:** an escrow made before the dispute (case still waiting for answers) can be withdrawn until they accept. The reviewer's screen tells them to check it is fully funded before accepting; once they accept it is locked.
 
+### Escrow is the only way to pay a reviewer (Dec 1, 2026)
+Direct payment left the business with no way to know how to pay a reviewer it found in the directory, so the site now pays every reviewer fee through this escrow, funded by the business; a reviewer can otherwise only volunteer. Appointment terms state the amount and that the business pays it through the escrow; a deal link can carry the fee; the reviewer's Accept stays locked until the escrow is fully funded; and the "I've been paid" confirmation and the direct-payment options were removed. The contract did not change.
+
 ## 1. What it is, and what it is not
 A small, separate contract, `ReviewerEscrow`, that holds a reviewer's fee in a stablecoin **by rule, not by anyone's decision**:
 - the fee is paid to the reviewer when **the reviewer decides the case**;

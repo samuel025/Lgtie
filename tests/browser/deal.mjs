@@ -76,12 +76,7 @@ ok("an unknown template in a link is refused", await until(async () => /does not
 
 // ---- a published rule set: the creator can invite, with the terms and rule filled in
 const pub = await page(); await pub.goto(BASE + "#d/" + b64({t: "warranty", a: "Samuel", w: "Laptop repair"}));
-ok("warranty rules are published, so the creator can invite by passkey", await until(async () => !!(await pub.$("#dd-inv"))), await T(pub, "main"));
-await pub.click("#dd-inv");
-ok("the invite page opens with the deal terms and the rule set filled in", await until(async () => /LGtie deal/.test(await pub.$eval("#terms", e => e.value).catch(() => "")) && (await pub.$eval("#rs", e => e.value).catch(() => "")) === "1"), await pub.$eval("#terms", e => e.value).catch(() => "none"));
-const custom = await page(); await custom.goto(BASE + "#d/" + b64({t: "freelance", a: "Samuel", r: 7}));
-await until(async () => !!(await custom.$("#dd-inv"))); await custom.click("#dd-inv");
-ok("a rule set number in the link is offered and chosen on the invite page", await until(async () => (await custom.$eval("#rs", e => e.value).catch(() => "")) === "7"), await custom.$eval("#rs", e => e.outerHTML).catch(() => "none"));
+ok("the creator is told the reply link opens the invite already filled in, and is not offered a code to paste", await until(async () => /tap the link in their message/.test(await T(pub, "main"))) && !(await pub.$("#dd-inv")), await T(pub, "main"));
 
 // ---- Chinese message
 const z = await page("zh"); await z.goto(BASE + "#deal/freelance");

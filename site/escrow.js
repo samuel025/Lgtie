@@ -52,7 +52,7 @@
   }
 
   // ---------- the page ----------
-  const beta = () => `<div class="note"><b>Optional, beta, unaudited.</b> This contract holds money by fixed rules: the reviewer is paid only if they decide this case; in every other ending each person who put money in gets back exactly their share. It has no owner and LGtie takes nothing and cannot move the money. It does not judge whether a decision was good. Each escrow is capped at ${money(BigInt(ES().cap || 0))}. Paying the reviewer directly instead is just as valid.</div>`;
+  const beta = () => `<div class="note"><b>Beta, unaudited.</b> This contract holds money by fixed rules: the reviewer is paid only if they decide this case; in every other ending each person who put money in gets back exactly their share. It has no owner and LGtie takes nothing and cannot move the money. It does not judge whether a decision was good. Each escrow is capped at ${money(BigInt(ES().cap || 0))}. This is how a reviewer's fee is paid on LGtie: the business puts it in, and the customer never pays.</div>`;
   let gen = 0;   // only the newest render may write to the page (it re-renders after every action)
   async function page(caseIdStr) {
     const caseId = Number(caseIdStr), my = ++gen, stale = () => my !== gen || !$("#es-body");
@@ -110,6 +110,26 @@
   /// A one-line link for the case screens: shown only on cases of the contract the escrow is bound to.
   /// The first deployment needed fee terms on the case, so it could not serve a reviewer named in the agreement; version 2 can.
   const namedOk = () => on() && Number(ES().v || 1) >= 2;
-  const linkFor = (caseId, contract) => on() && contract && contract.toLowerCase() === CASES().toLowerCase() ? `<a class="small" href="#escrow/${caseId}">Hold the reviewer's fee in escrow (optional)</a>` : "";
-  window.TB_ESCROW = {page, on, namedOk, linkFor, readEscrow, outcome};
+  const linkFor = (caseId, contract) => on() && contract && contract.toLowerCase() === CASES().toLowerCase() ? `<a class="small" href="#escrow/${caseId}">Put the reviewer's fee in escrow</a>` : "";
+  /// The escrow that pays this reviewer on this case, if any: the best one bound to the current reviewer and fee terms. {amount, funded, state, paidOut, i} or null.
+  async function forCase(caseId, reviewer, termsHash) {
+    if (!on()) return null;
+    const r = {wallet: String(reviewer.wallet || ZERO).toLowerCase(), passkey: BigInt(reviewer.passkey || 0)}, t = String(termsHash || "0x" + "0".repeat(64)).toLowerCase();
+    const all = (await escrowsFor(caseId).catch(() => [])).filter(e => e.reviewer.wallet.toLowerCase() === r.wallet && e.reviewer.passkey === r.passkey && e.termsHash.toLowerCase() === t);
+    if (!all.length) return null;
+    return all.find(e => e.state === 2) || all.find(e => e.state === 1 && e.funded === e.amount) || all.find(e => e.state === 1) || all[0];
+  }
+  /// One line about the reviewer's fee for a case, for case pages and cards.
+  async function feeLine(el, caseId, reviewer, termsHash, volunteer) {
+    if (!el) return; if (volunteer) { el.innerHTML = `<span class="small">The reviewer volunteered: no fee.</span>`; return; }
+    if (!on()) { el.innerHTML = ""; return; }
+    el.innerHTML = `<span class="small mute">Checking the reviewer's fee…</span>`;
+    const e = await forCase(caseId, reviewer, termsHash).catch(() => null); if (!el.isConnected) return;
+    el.innerHTML = !e ? `<span class="small">The business has not put the reviewer's fee in escrow yet.</span>`
+      : e.state === 2 ? `<span class="badge ok">Fee paid to the reviewer</span> <span class="small mute">${money(e.funded)}</span>`
+      : e.state === 3 ? `<span class="small">The fee was returned to the business.</span>`
+      : e.funded === e.amount ? `<span class="badge ok">Fee locked in escrow</span> <span class="small mute">${money(e.amount)}, paid to the reviewer only if they decide</span>`
+      : `<span class="small">The business has put in ${money(e.funded)} of the ${money(e.amount)} fee.</span>`;
+  }
+  window.TB_ESCROW = {page, on, namedOk, linkFor, readEscrow, outcome, forCase, feeLine, money};
 })();

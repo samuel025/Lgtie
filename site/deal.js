@@ -18,12 +18,12 @@
   function clean(o) {
     if (!o || typeof o !== "object" || !keys().includes(String(o.t || ""))) return null;
     const s = k => String(o[k] == null ? "" : o[k]).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, LIM[k]);
-    return {t: String(o.t), a: s("a"), b: s("b"), w: s("w"), p: s("p"), d: /^\d{4}-\d{2}-\d{2}$/.test(String(o.d || "")) ? o.d : "", r: Number.isInteger(o.r) && o.r > 0 && o.r < 1e9 ? o.r : 0, v: /^0x[0-9a-fA-F]{40}$/.test(String(o.v || "")) ? String(o.v) : "", k: /^lgtie1\.[A-Za-z0-9_-]{40,1200}$/.test(String(o.k || "")) ? String(o.k) : ""};
+    return {t: String(o.t), a: s("a"), b: s("b"), w: s("w"), p: s("p"), d: /^\d{4}-\d{2}-\d{2}$/.test(String(o.d || "")) ? o.d : "", r: Number.isInteger(o.r) && o.r > 0 && o.r < 1e9 ? o.r : 0, v: /^0x[0-9a-fA-F]{40}$/.test(String(o.v || "")) ? String(o.v) : "", k: /^lgtie1\.[A-Za-z0-9_-]{40,1200}$/.test(String(o.k || "")) ? String(o.k) : "", f: /^\d{1,6}(\.\d{1,6})?$/.test(String(o.f || "")) ? String(o.f) : ""};
   }
   const encodeDeal = o => { const c = clean(o), out = {}; Object.keys(c).forEach(k => { if (c[k]) out[k] = c[k]; }); return b64e(JSON.stringify(out)); };
   const parseDeal = str => { try { const d = clean(JSON.parse(b64d(str))); return d ? {deal: d} : {error: "This link is for rules this page does not have."}; } catch { return {error: "This link is not valid. Ask the person who sent it to send it again."}; } };
   /// The exact text both people can check: it is what a written agreement would fingerprint.
-  const termsText = d => ["LGtie deal", "Rules: " + info(d.t).title + (d.r ? " (rule set #" + d.r + ")" : ""), d.a && "From: " + d.a, d.b && "With: " + d.b, d.w && "About: " + d.w, d.p && "Price: " + d.p, d.d && "Date: " + d.d, d.v && "Reviewer: " + d.v].filter(Boolean).join("\n");
+  const termsText = d => ["LGtie deal", "Rules: " + info(d.t).title + (d.r ? " (rule set #" + d.r + ")" : ""), d.a && "From: " + d.a, d.b && "With: " + d.b, d.w && "About: " + d.w, d.p && "Price: " + d.p, d.d && "Date: " + d.d, d.v && "Reviewer: " + d.v, d.f && "Reviewer's fee: " + d.f + " USDT, paid by the business through the reviewer fee escrow if there is a dispute"].filter(Boolean).join("\n");
   const siteBase = () => location.href.split("#")[0].replace(/[^/]*$/, "");
   const shareLink = d => siteBase() + "deal/" + d.t + ".html#" + encodeDeal(d);
   const ruleOf = d => d.r || (CFG.published && CFG.published[d.t] ? CFG.published[d.t].ruleSetId : 0);
@@ -51,16 +51,16 @@
         <label class="field"><span>What is the deal about? (optional)</span><input id="dl-w" type="text" maxlength="${LIM.w}" autocomplete="off" placeholder="e.g. iPhone 12, 128GB, blue"></label>
         <div class="fgrid2"><label class="field"><span>Price (optional)</span><input id="dl-p" type="text" maxlength="${LIM.p}" autocomplete="off" placeholder="e.g. ₦250,000"></label>
           <label class="field"><span>Date (optional)</span><input id="dl-d" type="date"></label></div>
-        ${window.TB_DIRECTORY ? window.TB_DIRECTORY.reviewerField("dl-v", {walletOnly: true, optional: true, label: "Who decides if you disagree"}) : `<label class="field"><span>Neutral reviewer's address (optional)</span><input id="dl-v" type="text" maxlength="42" autocomplete="off" placeholder="0x…"></label>`}${CFG.escrow && CFG.escrow.address && Number(CFG.escrow.v || 1) >= 2 ? `<p class="small mute" style="margin-top:-4px">If there is a dispute, the business can hold the reviewer's fee in an optional escrow, so the reviewer is paid only if they decide.</p>` : ""}
+        ${window.TB_DIRECTORY ? window.TB_DIRECTORY.reviewerField("dl-v", {walletOnly: true, optional: true, label: "Who decides if you disagree"}) : `<label class="field"><span>Neutral reviewer's address (optional)</span><input id="dl-v" type="text" maxlength="42" autocomplete="off" placeholder="0x…"></label>`}${CFG.escrow && CFG.escrow.address && Number(CFG.escrow.v || 1) >= 2 ? `<label class="field"><span>The reviewer's fee in USDT (optional)</span><input id="dl-f" type="text" inputmode="decimal" maxlength="8" autocomplete="off" placeholder="e.g. 20 (their profile shows their usual fee)"><em class="small mute">If there is a dispute, the business puts this in escrow and the reviewer is paid only if they decide. The other person never pays it.</em></label>` : ""}
         ${window.TB_CARDS && window.TB_CARDS.on() ? `<label class="check"><input type="checkbox" id="dl-card"> <span><b>Sign it with passkeys</b> (recommended). You both sign on your phones with your fingerprint or face. No wallet, no fee, and nothing goes on X Layer unless there is a dispute. <em class="mute" id="dl-cardnote"></em></span></label>` : ""}
         <details class="small"><summary>More options</summary><label class="field"><span>Your own published rules (number), if you published your own version of these rules</span><input id="dl-r" type="number" min="1" step="1" placeholder="${CFG.published && CFG.published[k] ? "default: " + CFG.published[k].ruleSetId : "leave empty"}"></label></details></div>
       <div class="card" id="dl-out"></div>`;
     if (window.TB_DIRECTORY) window.TB_DIRECTORY.mountReviewerField("dl-v");
-    const val = id => $(id).value, build = () => ({t: val("#dl-t"), a: val("#dl-a"), b: val("#dl-b"), w: val("#dl-w"), p: val("#dl-p"), d: val("#dl-d"), r: Number(val("#dl-r")) || 0, v: val("#dl-v").trim(), k: wantCard() && kClaim ? kClaim : ""});
+    const val = id => $(id) ? $(id).value : "", build = () => ({t: val("#dl-t"), a: val("#dl-a"), b: val("#dl-b"), w: val("#dl-w"), p: val("#dl-p"), d: val("#dl-d"), r: Number(val("#dl-r")) || 0, v: val("#dl-v").trim(), f: val("#dl-f").trim(), k: wantCard() && kClaim ? kClaim : ""});
     let edited = false, kClaim = "", cardPref = true, stopWatch = null;
     try { const my = window.TB_PASSKEYS && window.TB_PASSKEYS.myPasskey && window.TB_PASSKEYS.myPasskey(); if (my && my.claim) kClaim = my.claim; } catch (e) {}   // a passkey already on this phone is reused
     const cardsOn = () => !!(window.TB_CARDS && window.TB_CARDS.on()), hasRule = () => !!ruleOf(clean({...baseOf(), k: ""})), wantCard = () => cardsOn() && !!$("#dl-card") && $("#dl-card").checked && hasRule();
-    const baseOf = () => ({t: val("#dl-t"), a: val("#dl-a"), b: val("#dl-b"), w: val("#dl-w"), p: val("#dl-p"), d: val("#dl-d"), r: Number(val("#dl-r")) || 0, v: val("#dl-v").trim()});
+    const baseOf = () => ({t: val("#dl-t"), a: val("#dl-a"), b: val("#dl-b"), w: val("#dl-w"), p: val("#dl-p"), d: val("#dl-d"), r: Number(val("#dl-r")) || 0, v: val("#dl-v").trim(), f: val("#dl-f").trim()});
     function render() {
       if ($("#dl-card")) { const ok = hasRule(); $("#dl-card").disabled = !ok; $("#dl-card").checked = ok && cardPref; $("#dl-cardnote").textContent = ok ? "" : "Not available for these rules: signed cards need rules published on X Layer (only the Warranty rules are today, or enter your own rule set number below). You get an ordinary deal link instead."; }
       if (wantCard() && !kClaim) { $("#dl-out").innerHTML = `<h3>How do you want to send this?</h3><div class="fgrid2"><div class="card" style="margin:0"><b>Signed card (recommended)</b><p class="small">You both sign on your phones with a passkey, which is the same thing that unlocks the phone. No wallet and no fee, and nothing goes on X Layer unless there is a dispute. Your public key goes in the link; nothing secret is shared.</p><div class="row"><button class="btn" id="dl-mk" type="button">Make my passkey on this phone</button></div></div>
@@ -91,7 +91,7 @@
       $("#dl-cm").onclick = e => copy($("#dl-msg").value, e.target); $("#dl-cl").onclick = e => copy(link, e.target);
       if ($("#dl-sh")) $("#dl-sh").onclick = () => navigator.share({text: $("#dl-msg").value}).catch(() => {});
     }
-    ["#dl-a", "#dl-b", "#dl-w", "#dl-p", "#dl-d", "#dl-r", "#dl-v"].forEach(s => { $(s).oninput = () => { edited = false; render(); }; });
+    ["#dl-a", "#dl-b", "#dl-w", "#dl-p", "#dl-d", "#dl-r", "#dl-v", "#dl-f"].filter(s => $(s)).forEach(s => { $(s).oninput = () => { edited = false; render(); }; });
     if ($("#dl-card")) $("#dl-card").onchange = () => { cardPref = $("#dl-card").checked; edited = false; render(); };
     $("#dl-t").onchange = () => { location.hash = "#deal/" + val("#dl-t"); };
     render();
@@ -106,7 +106,7 @@
     const row = (l, v) => v ? `<tr><td>${l}</td><td>${esc(v)}</td></tr>` : "";
     main.innerHTML = `<h1>${d.a ? esc(d.a) + " wants to agree the rules first" : "Agree the rules first"}</h1>
       <p class="lede">${d.w ? `For <b>${esc(d.w)}</b>. ` : ""}Before any money moves, you both see the same ${qs.length} yes/no questions. If something goes wrong, you each answer them. Where you agree, that settles it. Only the questions you answer differently go to a neutral person you both accept first.</p>
-      <div class="card"><h3>The deal</h3><table class="small vt"><tbody>${row("From", d.a)}${row("With", d.b)}${row("About", d.w)}${row("Price", d.p)}${row("Date", d.d)}${d.v ? `<tr><td>Reviewer</td><td><code>${esc(d.v.slice(0, 8))}…${esc(d.v.slice(-6))}</code> <span class="mute">(named by ${d.a ? esc(d.a) : "the sender"}; you can check it before agreeing)</span></td></tr>` : ""}<tr><td>Rules</td><td>${esc(i.title)}${d.r ? ` (rule set #${d.r})` : ""}</td></tr></tbody></table>
+      <div class="card"><h3>The deal</h3><table class="small vt"><tbody>${row("From", d.a)}${row("With", d.b)}${row("About", d.w)}${row("Price", d.p)}${d.f ? `<tr><td>Reviewer's fee</td><td>${esc(d.f)} USDT, paid by the business through escrow if there is a dispute</td></tr>` : ""}${row("Date", d.d)}${d.v ? `<tr><td>Reviewer</td><td><code>${esc(d.v.slice(0, 8))}…${esc(d.v.slice(-6))}</code> <span class="mute">(named by ${d.a ? esc(d.a) : "the sender"}; you can check it before agreeing)</span></td></tr>` : ""}<tr><td>Rules</td><td>${esc(i.title)}${d.r ? ` (rule set #${d.r})` : ""}</td></tr></tbody></table>
         <p class="small mute">Fingerprint of these terms: <code>${fp.slice(0, 18)}…</code> · <button class="btn small ghost" id="dd-ct" type="button">Copy the terms</button></p></div>
       <div class="card"><h3>Read it first (free, no wallet)</h3><p class="small mute">The ${qs.length} questions you would both answer:</p><ol class="small">${qs.map(q => `<li>${esc(q.text)}</li>`).join("")}</ol>
         <div class="row"><a class="btn ghost" href="#check/${esc(d.t)}">Try the checker</a></div></div>
@@ -115,7 +115,7 @@
         <div class="row"><button class="btn" id="dd-go" type="button">Agree with my passkey</button></div><div id="dd-out"></div>
         <p class="small mute">Not binding by itself: until it is accepted on X Layer this is only the rules you both read. It is not a court, an arbitration or legal advice.</p></div>
       <div class="card" id="dd-mine"><h3>If you made this link</h3>
-        ${rule ? `<p class="small">When they reply, tap the link in their message: it opens the invite already filled in with their passkey, these terms and the rules (rule set #${rule}). Or, if you were sent a bare code, you can start here.</p><div class="row"><button class="btn ghost" id="dd-inv" type="button">Invite them by passkey</button></div>`
+        ${rule ? `<p class="small">When they reply, tap the link in their message: it opens the invite already filled in with their passkey, these terms and the rules (rule set #${rule}).</p>`
           : `<p class="small">These rules are not published on X Layer yet, so an agreement cannot use them. Publish them in the <a href="#build/${esc(d.t)}">builder</a> (a small fee), then make the link again with the rule set number. The free checker works already.</p>`}</div>`;
     const payload = encodeDeal(d), goBtn = $("#dd-go");
     goBtn.onclick = async () => {

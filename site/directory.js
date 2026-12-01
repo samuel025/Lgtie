@@ -86,7 +86,7 @@
   function listingHtml(p, st, mode, walletOnly) {
     const av = R().availability(p), avBadge = av.state === "available" ? `<span class="badge ok">available</span>` : av.state === "unavailable" ? `<span class="badge warn">not available now</span>` : av.state === "stale" ? `<span class="badge">not confirmed lately</span>` : "";
     const specs = p.specialty ? p.specialty.split(",").map(x => x.trim()).filter(Boolean) : [], spec = specs.slice(0, 3).map(x => `<span class="badge">${esc(x)}</span>`).join(" ") + (specs.length > 3 ? ` <span class="small mute">+${specs.length - 3} more</span>` : "");
-    const arr = (p.arrangements || "").split(",").filter(Boolean).map(x => R().ARR_LABEL[x]).filter(Boolean), fee = [p.fee && esc(p.fee), arr.length && arr.join("; ")].filter(Boolean).join(" · ");
+    const arr = [...new Set((p.arrangements || "").split(",").filter(Boolean).map(x => R().ARR_LABEL[x]).filter(Boolean))], fee = [p.fee && esc(p.fee), arr.length && arr.join("; ")].filter(Boolean).join(" · ");
     const chips = st === undefined ? `<span class="small mute">reading record…</span>` : st && st.named ? `<span class="chip"><b>${st.decided}</b> decided</span><span class="chip"><b>${st.named}</b> case${st.named === 1 ? "" : "s"}</span>${st.missed ? `<span class="chip warnchip"><b>${st.missed}</b> missed</span>` : ""}` : `<span class="small mute">no cases yet</span>`;
     return `<div class="card dircard" data-addr="${keyOf(p)}">
       <div class="dc-head"><div class="dc-name">${R().nameHtml(p)}</div><div>${avBadge}${p.passkey ? ` <span class="badge">passkey · no wallet</span>` : ""}</div></div>
@@ -104,11 +104,11 @@
   const availRank = p => { const a = R().availability(p); return a.state === "available" ? 0 : a.state === "none" || a.state === "stale" ? 1 : 2; };
   /// Filter by what people ask for; sort by availability then experience (decided cases), never by a rating.
   function arrange(list, stats, f) {
-    return list.filter(p => (!f.text || (p.specialty + " " + p.name + " " + p.role + " " + p.regions).toLowerCase().includes(f.text.toLowerCase())) && (!f.avail || R().availability(p).state === "available") && (!f.arr || (p.arrangements || "").split(",").includes(f.arr)))
+    return list.filter(p => (!f.text || (p.specialty + " " + p.name + " " + p.role + " " + p.regions).toLowerCase().includes(f.text.toLowerCase())) && (!f.avail || R().availability(p).state === "available") && (!f.arr || (p.arrangements || "").split(",").some(x => x === f.arr || (f.arr === "sponsored" && x === "split"))))
       .sort((x, y) => availRank(x) - availRank(y) || ((stats.get(keyOf(y)) || {}).decided || 0) - ((stats.get(keyOf(x)) || {}).decided || 0) || x.name.localeCompare(y.name));
   }
   const controls = () => `<div class="dirbar"><label class="field"><span>Search specialties, names, regions</span><input id="dr-q" type="text" placeholder="For example: freelance, electronics"></label>
-    <label class="field"><span>How the fee is paid</span><select id="dr-arr"><option value="">Any</option><option value="split">Split between the two sides</option><option value="sponsored">Paid by the business</option><option value="volunteer">Volunteer (free)</option></select></label>
+    <label class="field"><span>How the fee is paid</span><select id="dr-arr"><option value="">Any</option><option value="sponsored">Paid through escrow</option><option value="volunteer">Volunteer (free)</option></select></label>
     <label class="check"><input type="checkbox" id="dr-av"> <span>Available now</span></label></div>`;
 
   // ---------- the page: #directory ----------
@@ -116,7 +116,7 @@
     main.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin-bottom:0">Find a reviewer</h1><a class="btn" href="#dr-join" id="dr-top">Become a reviewer</a></div>
       <p class="lede">The neutral person both sides accept to decide only the questions they answered differently. Anyone can list themselves. <b>Nobody is checked or endorsed by LGtie.</b></p>
       ${controls()}<div id="dr-list"><p class="mute">Looking for listed reviewers on the public relays…</p></div>
-      <div class="note"><b>Paying a reviewer.</b> A reviewer's fee is agreed and paid directly between you and them. LGtie takes no cut, never holds the money and cannot make anyone pay, so agree it first: split between the two sides, paid by the business, or free. Do not pay anyone before they confirm they will take the case. Both sides must accept whoever is chosen, and either can say no.</div>
+      <div class="note"><b>Paying a reviewer.</b> A reviewer's fee is paid by the business through escrow: it is locked before the reviewer accepts, and paid to them only if they decide. The customer never pays. LGtie takes no cut and holds nothing. Both sides must accept whoever is chosen, and either can say no.</div>
       <div class="card" id="dr-join"><h3 style="margin-top:0">Become a reviewer</h3><p class="small">List yourself so people can find and choose you. You write a short profile and sign it, which proves it is yours. Nothing is paid to LGtie, and nobody checks or endorses you.</p>
         <div class="row"><a class="btn" href="#reviewer/passkey">With a passkey (no wallet)</a><button class="btn ghost" id="dr-wallet" type="button">With a wallet</button><span id="dr-wmsg" class="small"></span></div></div>
       <p class="small mute"><a href="#reviewer">Activity record of every reviewer</a></p>`;
@@ -164,7 +164,7 @@
     const [p, cases] = await Promise.all([isPk ? R().lookupPk(addr.slice(3)) : R().lookup(addr), loadCases()]), prior = priorWith(cases, addr, partyKeys || []), st = computeStats(cases, addr);
     const conflict = prior ? `<p class="small"><span class="badge warn">chain shows ${prior} earlier case${prior === 1 ? "" : "s"}</span> where this reviewer was named and one of the two sides was a party. Ask whether that is a problem.</p>` : `<p class="small mute">The chain shows no earlier case where this reviewer was named and one of you was a party. That is not a complete conflict check.</p>`;
     return `<div class="card"><p class="small" style="margin:0 0 6px"><b>About ${label}</b></p>${p ? `<p style="margin:0 0 4px">${R().nameHtml(p)} ${p.listed ? `<span class="badge warn">self-listed · not checked by LGtie</span>` : `<span class="badge ok">identity signed by ${p.passkey ? "this passkey account" : "this wallet"}</span>`}</p>${p.fee ? `<p class="small">Fee: <b>${esc(p.fee)}</b></p>` : ""}${R().detailsHtml(p)}<p class="small">Disclosed relationships: <b>${esc(p.disclosure || "none stated")}</b> <span class="mute">(their own statement)</span></p>` : `<p class="small"><span class="badge warn">${isPk ? "account number only" : "address only"}</span> No signed identity found.</p>`}${conflict}${statsHtml(st)}
-      <p class="small mute"><b>Fee.</b> Agree who pays and how before the reviewer starts: split between you, paid by the business, or free. It is paid directly to them. LGtie cannot enforce it, and the reviewer should confirm they are taking the case before anyone pays.</p></div>`;
+      <p class="small mute"><b>Fee.</b> The business pays it through escrow: it is locked before the reviewer accepts, and paid to them only if they decide. The customer never pays, and LGtie takes nothing.</p></div>`;
   }
   /// #reviewer/pk<account>: the record of a reviewer who uses only a passkey: their signed profile and what the chain shows they did.
   async function recordPk(id) {

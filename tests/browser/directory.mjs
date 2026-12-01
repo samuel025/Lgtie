@@ -48,21 +48,21 @@ await a.goto(BASE + "#reviewer/" + ADDR.amina); await a.waitForSelector("#rid-me
 ok("the profile form offers the directory fields", !!(await a.$("#rid-arr")) && !!(await a.$("#rid-av")) && !!(await a.$("#rid-max")) && !!(await a.$("#rid-resp")) && !!(await a.$("#rid-reg")) && !!(await a.$("#rid-list")));
 ok("the form says payment is direct and LGtie never holds or takes it", /LGtie never holds or takes any of it/.test(await T(a, "#rid-setup")));
 await a.type("#rid-name", "Amina Yusuf"); await a.type("#rid-role", "independent assessor"); await a.type("#rid-spec", "Freelance work, software"); await a.type("#rid-fee", "20 USDT per case");
-await a.$eval('#rid-arr input[value="split"]', e => e.click()); await a.$eval('#rid-arr input[value="volunteer"]', e => e.click());
+await a.$eval('#rid-arr input[value="sponsored"]', e => e.click()); await a.$eval('#rid-arr input[value="volunteer"]', e => e.click());
 await a.type("#rid-reg", "West Africa"); await a.select("#rid-av", "yes"); await a.type("#rid-max", "5"); await a.type("#rid-resp", "within 24 hours"); await a.type("#rid-url", "https://reviewer.example/amina");
 await a.$eval("#rid-list", e => e.click()); await a.click("#rid-sign");
 ok("listing without a disclosure is refused with a plain reason", await until(async () => /relationship/.test(await T(a, "#rid-m2"))), await T(a, "#rid-m2"));
 await a.type("#rid-dis", DIS); await a.click("#rid-sign");
 ok("signing gives a code that carries the directory fields", await until(async () => /^lgtie-reviewer1\./.test(await a.$eval("#rid-code", e => e.value).catch(() => ""))), await T(a, "#rid-m2"));
 const parsed = R.parse(await a.$eval("#rid-code", e => e.value));
-ok("the signed profile has her arrangements, availability dated today, maximum, response and the listing choice", parsed.ok && parsed.profile.listed && parsed.profile.arrangements === "split,volunteer" && parsed.profile.avail === "yes" && parsed.profile.confirmed === R.today() && parsed.profile.max === "5" && parsed.profile.response === "within 24 hours", JSON.stringify(parsed));
+ok("the signed profile has her arrangements, availability dated today, maximum, response and the listing choice", parsed.ok && parsed.profile.listed && parsed.profile.arrangements === "sponsored,volunteer" && parsed.profile.avail === "yes" && parsed.profile.confirmed === R.today() && parsed.profile.max === "5" && parsed.profile.response === "within 24 hours", JSON.stringify(parsed));
 await a.click("#rid-pub");
 ok("publishing reaches the relay", await until(async () => /Published to 1 relay/.test(await T(a, "#rid-m3"))), await T(a, "#rid-m3"));
 ok("the published event carries the directory tag because she chose to be listed", relay.events.some(e => e.tags.some(t => t[1] === R.DIRECTORY_TAG) && JSON.parse(e.content).code === R.makeCode(parsed.profile)));
 
 // ---- 2. the directory
 const d = await newPage(ADDR.chidi, KEYS.chidi); await d.goto(BASE + "#directory");
-ok("the page explains that nobody is checked or endorsed and that payment is direct, with no cut", await until(async () => /Nobody is checked or endorsed by LGtie/.test(await T(d, "main")) && /takes no cut/.test(await T(d, "main")) && /Do not pay anyone before they confirm/.test(await T(d, "main"))), await T(d, "main"));
+ok("the page explains that nobody is checked or endorsed, that the business pays through escrow and the customer never pays, with no cut", await until(async () => /Nobody is checked or endorsed by LGtie/.test(await T(d, "main")) && /takes no cut/.test(await T(d, "main")) && /paid by the business through escrow/.test(await T(d, "main")) && /The customer never pays/.test(await T(d, "main"))), await T(d, "main"));
 ok("it lists the two reviewers who opted in, the available one first", await until(async () => (await names(d)).length === 2), JSON.stringify(await names(d)));
 ok("Amina (available today) comes before Bola (availability confirmed 60 days ago)", (await names(d)).join("|") === "Amina Yusuf, independent assessor|Bola Adeyemi, repair technician", JSON.stringify(await names(d)));
 ok("someone who did not opt in is not listed, even when their profile is republished with the directory tag", !/Chidi/.test(await T(d, "#dr-list")));
@@ -70,7 +70,7 @@ ok("a profile whose signature was broken is not listed", (await T(d, "#dr-list")
 await until(async () => !/reading…/.test(await T(d, "#dr-list")), 60000);   // the chain record fills in after the listings
 const list = await T(d, "#dr-list");
 ok("every listing says it is self-listed and not checked by LGtie", (list.match(/self-listed · not checked by LGtie/g) || []).length === 2);
-ok("Amina shows as available with the date, her fee arrangements and her own statements labelled as such", /available/.test(list) && new RegExp("confirmed " + R.today()).test(list) && /split between the two sides; volunteer, free/.test(list) && /the reviewer's own statement, not checked by LGtie/.test(list));
+ok("Amina shows as available with the date, her fee arrangements and her own statements labelled as such", /available/.test(list) && new RegExp("confirmed " + R.today()).test(list) && /paid through escrow; volunteer, free/.test(list) && /the reviewer's own statement, not checked by LGtie/.test(list));
 ok("Bola's stale availability is shown as not confirmed recently, not as removal", /availability not confirmed recently/.test(list) && new RegExp("last said available on " + old).test(list));
 ok("each listing shows the relationships the reviewer disclosed, as their own statement", (list.match(/Disclosed relationships/g) || []).length === 2 && /their own statement/.test(list));
 ok("the chain record is shown with counts, and says percentages wait for five different parties", /Record from the chain/.test(list) && /no cases yet/.test(list));
@@ -83,7 +83,7 @@ await d.$eval("#dr-q", e => { e.value = ""; e.dispatchEvent(new Event("input"));
 await d.$eval("#dr-av", e => e.click());
 ok("'only available' hides a reviewer whose availability is stale", await until(async () => (await names(d)).length === 1 && /Amina/.test((await names(d))[0])), JSON.stringify(await names(d)));
 await d.$eval("#dr-av", e => e.click()); await d.select("#dr-arr", "sponsored");
-ok("filtering by who pays finds the business-sponsored reviewer", await until(async () => (await names(d)).length === 1 && /Bola/.test((await names(d))[0])), JSON.stringify(await names(d)));
+ok("filtering by paid through escrow finds both reviewers who take escrowed fees", await until(async () => (await names(d)).length === 2), JSON.stringify(await names(d)));
 await d.select("#dr-arr", "volunteer");
 ok("and the volunteer one", await until(async () => (await names(d)).length === 1 && /Amina/.test((await names(d))[0])), JSON.stringify(await names(d)));
 await d.type("#dr-q", "zzz");

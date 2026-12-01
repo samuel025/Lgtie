@@ -344,14 +344,14 @@
     if (has && window.TB_DIRECTORY) { const info = document.createElement("div"); info.className = "rv-info"; box.appendChild(info); window.TB_DIRECTORY.appointmentInfo(c.reviewer, [window.TB_DIRECTORY.partyKey(c.filer), window.TB_DIRECTORY.partyKey(c.decider)].filter(Boolean)).then(h => { if (info.isConnected) info.innerHTML = h; }).catch(() => {}); }
   }
   // ---------- TiebreakCaseV8: appointments with fee terms, and reviewers who use a passkey (docs/WAVE2-DESIGN.md) ----------
-  const ARRANGE = {split: "split between the two sides", sponsored: "paid by the business", volunteer: "volunteer, no fee"};
+  const ARRANGE = {sponsored: "paid by the business through the reviewer fee escrow", volunteer: "none (the reviewer volunteers)"};
   const hasReviewer = c => !isZero(c.reviewer) || (c.reviewerPasskey || 0n) > 0n;
   const partyOf = c => ({wallet: isZero(c.reviewer) ? ZERO : c.reviewer, passkey: c.reviewerPasskey || 0n});
   const whoIs = r => r.passkey > 0n ? "passkey account #" + r.passkey : short(r.wallet);
   /// The same, as HTML that turns into the reviewer's signed name once it is found (the account number or address stays as small print until then).
   const whoHtml = r => r.passkey > 0n ? `<span data-ridpk="${r.passkey}">passkey account #${r.passkey}</span>` : `<span data-rid="${r.wallet}" data-rid-short></span>`;
   /// The exact text of the fee terms. Its fingerprint is what both sides approve and the reviewer accepts; the text itself travels with the people, never the chain.
-  const apptText = ({caseId, who, arrangement, amount, how, escrow}) => ["LGtie reviewer appointment", "Case: #" + caseId, "Reviewer: " + who, "Fee: " + ARRANGE[arrangement] + (arrangement !== "volunteer" && amount ? " (" + amount + ")" : ""), escrow && arrangement !== "volunteer" ? "How it is paid: held in the reviewer fee escrow " + escrow + " until the case ends; paid to the reviewer only if they decide it, refunded to whoever put it in otherwise. LGtie does not hold it and takes nothing." : how ? "How it is paid: " + how : "", escrow && arrangement !== "volunteer" ? "" : "Payment is made directly between the people and the reviewer. LGtie does not hold it and cannot enforce it."].filter(Boolean).join("\n");
+  const apptText = ({caseId, who, arrangement, amount}) => ["LGtie reviewer appointment", "Case: #" + caseId, "Reviewer: " + who, arrangement === "volunteer" ? "Fee: " + ARRANGE.volunteer : "Fee: " + amount + " USDT, " + ARRANGE.sponsored + (CFG.escrow && CFG.escrow.address ? " " + CFG.escrow.address : "") + ". It is paid to the reviewer only if they decide this case, and returned to the business otherwise.", "The customer does not pay the reviewer. LGtie holds nothing and takes nothing."].join("\n");
   const ZERO32 = "0x" + "0".repeat(64);
   const rememberTerms = async t => { const h = await hashText(t); try { localStorage.setItem("lgtie.terms." + h, t); } catch (e) {} return h; };
   const recallTerms = h => { try { return localStorage.getItem("lgtie.terms." + h) || ""; } catch (e) { return ""; } };
@@ -364,8 +364,8 @@
   /// `isBusiness`: this account proposed the agreement (the business, or whoever sent the deal link). Only they see the escrow: the customer never pays the reviewer.
   function feeBox(div, c, isBusiness) {
     const box = div.querySelector(".rvbox"), link = isBusiness && window.TB_ESCROW && window.TB_ESCROW.namedOk() ? window.TB_ESCROW.linkFor(c.id, V4().cases) : ""; if (!box) return;
-    if (!isBusiness) { box.innerHTML = `<div class="note"><b>Reviewer:</b> ${whoHtml(partyOf(c))}, named in your agreement. If they charge a fee, the business pays it. You pay the reviewer nothing.</div>`; return; }
-    box.innerHTML = `<div class="note"><b>Reviewer:</b> ${whoHtml(partyOf(c))}, named in your agreement. If they charge a fee, the business pays it${link ? `, either directly or through an escrow that pays the reviewer only if they decide (and returns it to the business otherwise)` : " directly"}.</div>${link ? `<div class="row"><a class="btn small ghost" href="#escrow/${c.id}">Hold the reviewer's fee in escrow (optional)</a></div>` : ""}`;
+    if (!isBusiness) { box.innerHTML = `<div class="note"><b>Reviewer:</b> ${whoHtml(partyOf(c))}, named in your agreement. The business pays the reviewer's fee through escrow; you pay nothing.</div>`; return; }
+    box.innerHTML = `<div class="note"><b>Reviewer:</b> ${whoHtml(partyOf(c))}, named in your agreement. You pay their fee through escrow: it goes to them only if they decide, and comes back to you otherwise. Agree the amount with them, then put it in.</div>${link ? `<div class="row"><a class="btn small" href="#escrow/${c.id}">Put the reviewer's fee in escrow</a></div>` : ""}`;
   }
   /// The sides' view of the appointment: propose a reviewer with fee terms, approve exactly the reviewer and terms proposed, see where it stands.
   function appointmentBox(div, c, accountId, credentialId, asFiler, isBusiness) {
@@ -373,9 +373,9 @@
     const has = hasReviewer(c), r = partyOf(c), myOk = asFiler ? c.filerOk : c.deciderOk, otherOk = asFiler ? c.deciderOk : c.filerOk, both = has && myOk && otherOk, locked = c.accepted && c.acceptRequired, termsKnown = c.termsHash !== ZERO32;
     const inId = "ap-rv-" + c.id, form = () => `<details${has ? "" : " open"}><summary class="small"><b>${has ? "Propose someone else or different terms" : "Propose a reviewer"}</b></summary>
       ${window.TB_DIRECTORY ? window.TB_DIRECTORY.reviewerField(inId, {label: "The reviewer"}) : `<label class="field"><span>The reviewer: an address (0x…) or an account number</span><input id="${inId}" type="text" autocomplete="off" placeholder="0x… or 12"></label>`}
-      <div class="fgrid2"><label class="field"><span>Who pays the reviewer</span><select class="ap-arr"><option value="split">Split between the two sides</option><option value="sponsored">Paid by the business</option><option value="volunteer">Volunteer: no fee</option></select></label><label class="field"><span>Amount (optional)</span><input class="ap-amt" type="text" maxlength="40" placeholder="For example: 20 USDT"></label></div>
-      <label class="field"><span>How it is paid (optional)</span><input class="ap-how" type="text" maxlength="80" placeholder="For example: USDT to their wallet, or bank transfer"></label>
-      ${isBusiness && CFG.escrow && CFG.escrow.address ? `<label class="check"><input type="checkbox" class="ap-esc"> <span><b>Hold the fee in escrow</b> (optional, beta). The business puts the fee in; a contract with no owner keeps it until the case ends. The reviewer is paid only if they decide, otherwise the business gets it back. Set it up after proposing.</span></label>` : ""}
+      <div class="fgrid2"><label class="field"><span>The reviewer's fee</span><select class="ap-arr"><option value="sponsored">Paid by the business through escrow</option><option value="volunteer">None: the reviewer volunteers</option></select></label><label class="field"><span>Amount in USDT</span><input class="ap-amt" type="text" inputmode="decimal" maxlength="8" placeholder="For example: 20"></label></div>
+      <p class="small mute">The business puts the fee in escrow once the reviewer is approved; the reviewer is paid only if they decide. The customer never pays the reviewer.</p>
+
       <div class="row"><button class="btn small ghost" data-ap="propose" type="button">Propose and sign</button></div></details>`;
     const status = both ? (c.accepted ? `<b>Agreed:</b> ${whoHtml(r)} accepted the appointment and can decide.` : `<b>Both sides approved ${whoHtml(r)}.</b> Waiting for them to accept (they confirm payment, or that they volunteer).`)
       : !has ? "No reviewer yet. If you and the other side answer any question differently, you must agree on a neutral person to decide it. The reviewer can use a passkey and does not need a wallet."
@@ -386,7 +386,7 @@
       ${locked ? `<p class="small mute">The reviewer has accepted, so this appointment is locked. Only they can step down.</p>` : form()}<div class="rv-out"></div><div class="rv-info"></div>${has && window.TB_ESCROW ? `<p>${window.TB_ESCROW.linkFor(c.id, V4().cases)}</p>` : ""}`;
     const out = box.querySelector(".rv-out"), run = async fn => { try { out.innerHTML = `<p class="small mute">Follow your device's prompt…</p>`; out.innerHTML = await fn(); const cp = out.querySelector("#cplink"); if (cp) cp.onclick = e => copy(cp.dataset.link, e.target); const ct = out.querySelector("#apcopy"); if (ct) ct.onclick = e => copy(ct.dataset.text, e.target); } catch (e) { out.innerHTML = `<p class="small err">${esc((e && e.message) || String(e))}</p>`; } };
     if (window.TB_DIRECTORY && box.querySelector("#" + inId)) window.TB_DIRECTORY.mountReviewerField(inId, null, box);
-    const esc0 = box.querySelector(".ap-esc"); if (esc0) esc0.onchange = () => { if (esc0.checked) box.querySelector(".ap-arr").value = "sponsored"; };   // the business pays an escrowed fee
+
     const paste = box.querySelector(".ap-paste"), check = box.querySelector(".ap-check");
     const verifyPaste = async () => { if (!paste) return true; const t = paste.value.trim(), ok = !!t && (await hashText(t)) === c.termsHash; if (check) { check.className = "ap-check small " + (t ? (ok ? "ok" : "err") : ""); check.textContent = t ? (ok ? "✓ These are the terms recorded on-chain." : "This text does not match the terms recorded on-chain.") : ""; } if (ok) await rememberTerms(t); return ok; };
     if (paste) { paste.oninput = verifyPaste; verifyPaste(); }
@@ -398,7 +398,7 @@
       }
       const rv = parseReviewer(box.querySelector("#" + inId).value), arrangement = box.querySelector(".ap-arr").value;
       if (rv.passkey > 0n && (rv.passkey === c.filer.passkey || rv.passkey === c.decider.passkey)) throw new Error("The reviewer cannot be one of the two sides.");
-      const t = apptText({caseId: c.id, who: whoIs(rv), arrangement, amount: box.querySelector(".ap-amt").value.trim(), how: box.querySelector(".ap-how").value.trim(), escrow: box.querySelector(".ap-esc") && box.querySelector(".ap-esc").checked ? CFG.escrow.address : ""}), th = await rememberTerms(t);
+      const amt = box.querySelector(".ap-amt").value.trim(); if (arrangement !== "volunteer" && !/^\d{1,6}(\.\d{1,6})?$/.test(amt)) throw new Error("Enter the reviewer's fee as a number of USDT, for example 20 (or choose volunteer)."); const t = apptText({caseId: c.id, who: whoIs(rv), arrangement, amount: amt}), th = await rememberTerms(t);
       const sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.propose(c.id, asFiler, rv, th), credentialId});
       return packBox(V4().cases, enc("proposeReviewerSigned", ["uint256", "bool", K.PARTY, "bytes32", K.SIGAUTH], [c.id, asFiler, partyTuple(rv), th, sg]), "Propose " + whoIs(rv) + " as the reviewer for case #" + c.id, ZERO)
         + `<div class="card"><p class="small"><b>Send this text to the other side and to the reviewer.</b> They need it to approve and to accept: its fingerprint is what is recorded.</p><textarea readonly rows="6" style="width:100%">${esc(t)}</textarea><div class="row"><button class="btn small ghost" id="apcopy" type="button" data-text="${esc(t)}">Copy the terms</button></div></div>`;
@@ -412,24 +412,27 @@
     const r = partyOf(c), div = document.createElement("div"); div.className = "card"; const nQ = P.questions.length, dis = bits(c.disputed, nQ), text = c.termsHash !== ZERO32 ? recallTerms(c.termsHash) : "";
     const ready = c.filerOk && c.deciderOk, canDecide = c.status === 1 && ready && (c.accepted || !c.acceptRequired);
     div.innerHTML = `<h3>Case #${c.id}: ${esc(P.name)} <span class="badge">you are the reviewer</span></h3><p><span class="badge${c.status === 2 ? " ok" : ""}">${esc(STATUS[c.status])}</span> <span class="small mute">${c.status === 1 ? "You have until " + when(c.reviewBy) + " to decide." : ""}</span></p>
-      <p class="small">${!ready ? "The two sides have not both approved you yet." : c.accepted ? "You accepted this appointment." : "Both sides approved you. Check the terms, then accept."}</p>${window.TB_ESCROW && window.TB_ESCROW.linkFor(c.id, V4().cases) ? `<p class="small">If the fee is held in escrow, check it is fully funded before you accept, and name where you are paid: ${window.TB_ESCROW.linkFor(c.id, V4().cases).replace("Hold the reviewer's fee in escrow (optional)", "see the escrow for this case")}</p>` : ""}
+      <p class="small">${!ready ? "The two sides have not both approved you yet." : c.accepted ? "You accepted this appointment." : "Both sides approved you. Check the terms, then accept."}</p>${window.TB_ESCROW && window.TB_ESCROW.linkFor(c.id, V4().cases) && !c.volunteer ? `<p class="small">Your fee is paid through escrow: the business puts it in, and you are paid when you decide. <a href="#escrow/${c.id}">Name where you want to be paid</a> (any address, even an exchange deposit address).</p>` : ""}
       ${c.termsHash !== ZERO32 ? `<div class="card"><p class="small">Paste the fee terms you were sent. They must match what is recorded.</p><textarea class="ap-paste" rows="5" style="width:100%">${esc(text)}</textarea><p class="small ap-check"></p></div>` : ""}
-      ${ready && !c.accepted && c.acceptRequired ? `<label class="check"><input type="checkbox" class="ap-vol"> <span>I am volunteering (no fee). Otherwise, by accepting I confirm I have been paid, or have agreed how I will be paid.</span></label><div class="row"><button class="btn" data-rc="accept" type="button">Accept this appointment</button><button class="btn ghost" data-rc="decline" type="button">Step down</button></div>` : ""}
+      ${ready && !c.accepted && c.acceptRequired ? `<p class="small ap-feest"></p><div class="row"><button class="btn" data-rc="accept" type="button" disabled>Accept this appointment</button><button class="btn ghost" data-rc="decline" type="button">Step down</button></div>` : ""}
       ${canDecide ? `<h4>Decide the questions they answered differently</h4><div class="qs">${P.questions.map((q, i) => dis[i] ? `<div class="q"><div class="t">${i + 1}. ${esc(q.text)}</div><div class="yn" data-i="${i}"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div></div>` : "").join("")}</div>
         <label class="field"><span>Your reasons, in plain words (at least 20 characters). Both sides can read them.</span><textarea class="rc-why" rows="4" maxlength="1000"></textarea></label>
         <label class="check"><input type="checkbox" class="rc-coi"> <span>I have no relationship with either side that I have not declared.</span></label><div class="row"><button class="btn" data-rc="decide" type="button">Sign my decision</button></div>` : ""}
-      <div class="paidbox"></div><div class="rc-out"></div>`;
+      <div class="rc-out"></div>`;
     ((c.status >= 2 && $("#cs-closed")) || $("#cs")).appendChild(div); div.id = "mc-" + c.id;
-    if (ready && !c.volunteer && window.TB_PAID) {
-      const pb = div.querySelector(".paidbox"), done = `<p class="small"><span class="badge ok">You confirmed you have been paid</span> Both sides see it on the case.</p>`;
-      window.TB_PAID.find(V4().cases, c.id, r, c.termsHash).then(v => {
-        if (v) { pb.innerHTML = done; return; }
-        pb.innerHTML = `<div class="row"><button class="btn small ghost" type="button" data-paid>I've been paid</button><span class="small mute">Tap once your fee has arrived, so both sides can see it. It is free and sends no transaction.</span></div>`;
-        pb.querySelector("[data-paid]").onclick = async e => { e.target.disabled = true; try { await window.TB_PAID.confirm(V4().cases, c.id, r, c.termsHash, {credentialId}); pb.innerHTML = done; } catch (x) { e.target.disabled = false; pb.insertAdjacentHTML("beforeend", `<p class="small err">${esc((x && x.message) || String(x))}</p>`); } };
-      });
-    }
     const out = div.querySelector(".rc-out"), paste = div.querySelector(".ap-paste"), check = div.querySelector(".ap-check"), vals = {};
     const verify = async () => { if (!paste) return true; const t = paste.value.trim(), ok = !!t && (await hashText(t)) === c.termsHash; if (check) { check.className = "ap-check small " + (t ? (ok ? "ok" : "err") : ""); check.textContent = t ? (ok ? "✓ These are the terms recorded on-chain." : "This text does not match the terms recorded on-chain.") : ""; } if (ok) await rememberTerms(t); return ok; };
+    const isVol = () => /^Fee: none \(the reviewer volunteers\)$/m.test(paste ? paste.value : recallTerms(c.termsHash));
+    const feeGate = async () => {
+      const st = div.querySelector(".ap-feest"), btn = div.querySelector('[data-rc="accept"]'); if (!st || !btn) return;
+      if (c.termsHash !== ZERO32 && !(await verify())) { st.className = "small ap-feest mute"; st.textContent = "Paste the fee terms you were sent above to continue."; btn.disabled = true; return; }
+      if (isVol()) { st.className = "small ap-feest"; st.textContent = "You volunteer: there is no fee."; btn.disabled = false; return; }
+      const e = window.TB_ESCROW ? await window.TB_ESCROW.forCase(c.id, r, c.termsHash).catch(() => null) : null;
+      const ok = e && e.state === 1 && e.funded === e.amount;
+      st.className = "small ap-feest" + (ok ? " ok" : ""); st.innerHTML = ok ? `✓ Your fee (${window.TB_ESCROW.money(e.amount)}) is locked in escrow. You are paid when you decide.` : `Waiting for the business to put your fee in escrow${e ? ` (${window.TB_ESCROW.money(e.funded)} of ${window.TB_ESCROW.money(e.amount)} so far)` : ""}. You can accept once it is locked. <a href="#escrow/${c.id}">See the escrow</a>`;
+      btn.disabled = !ok;
+    };
+    if (paste) paste.addEventListener("input", feeGate); feeGate();
     if (paste) { paste.oninput = verify; verify(); }
     div.querySelectorAll(".yn").forEach(g => g.querySelectorAll("button").forEach(b => b.onclick = () => { vals[g.dataset.i] = b.dataset.v === "1"; g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String((x.dataset.v === "1") === vals[g.dataset.i]))); }));
     const run = async fn => { try { out.innerHTML = `<p class="small mute">Follow your device's prompt…</p>`; out.innerHTML = await fn(); out.querySelectorAll("[data-cp]").forEach(b => b.onclick = e => copy(b.dataset.link, e.target)); } catch (e) { out.innerHTML = `<p class="small err">${esc((e && e.message) || String(e))}</p>`; } };
@@ -437,7 +440,7 @@
     div.querySelectorAll("[data-rc]").forEach(b => b.onclick = () => run(async () => {
       if (b.dataset.rc === "accept") {
         if (c.termsHash !== ZERO32 && !(await verify())) throw new Error("Paste the exact fee terms first, so you know what you are accepting.");
-        const vol = div.querySelector(".ap-vol").checked, sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.accept(c.id, r, c.termsHash, vol), credentialId});
+        const vol = isVol(), sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.accept(c.id, r, c.termsHash, vol), credentialId});
         return pack(enc("acceptAppointmentSigned", ["uint256", "bytes32", "bool", K.SIGAUTH], [c.id, c.termsHash, vol, sg]), "Accept the appointment for case #" + c.id);
       }
       if (b.dataset.rc === "decline") { const sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.decline(c.id, r, c.termsHash), credentialId}); return pack(enc("declineAppointmentSigned", ["uint256", K.SIGAUTH], [c.id, sg]), "Step down from case #" + c.id); }
@@ -461,7 +464,7 @@
       <div class="rvbox"></div><p class="paidline"></p>
       <div class="evhead"><div><b>Evidence</b><div class="small mute">Photos, receipts or a written account</div></div>${c.status < 2 ? `<button class="btn small ghost plus" data-act="evidence" type="button">Add evidence</button>` : ""}</div><div class="evlist"></div><div class="act"></div>`;
     ((c.status >= 2 && $("#cs-closed")) || $("#cs")).appendChild(div); div.id = "mc-" + c.id;
-    if ((c.v8 && hasReviewer(c) && !c.volunteer && window.TB_PAID)) window.TB_PAID.status(div.querySelector(".paidline"), V4().cases, c.id, partyOf(c), c.termsHash);
+    if (c.v8 && hasReviewer(c) && window.TB_ESCROW) window.TB_ESCROW.feeLine(div.querySelector(".paidline"), c.id, partyOf(c), c.termsHash, c.volunteer);
     readEvidence(c.id).then(list => { if (list.length) div.querySelector(".evlist").innerHTML = list.map(e => `<p class="small">${esc(e.question === 255 ? "The whole case" : (e.question + 1) + ". " + (P.questions[e.question] ? P.questions[e.question].text.slice(0, 40) : ""))}: “${esc(e.note)}” <span class="mute">· ${e.passkey ? (e.passkey === BigInt(accountId) ? "you" : "passkey account #" + e.passkey) : short(e.by)} · <code>${e.hash.slice(0, 10)}…</code></span></p>`).join(""); }).catch(() => {});
     const evb = div.querySelector('[data-act="evidence"]');
     if (evb) evb.onclick = () => { const ebox = div.querySelector(".act"); ebox.innerHTML = evidenceForm(P, c.id, ""); bindEvidence(ebox, c.id, async e => {
@@ -683,7 +686,7 @@
       <div class="card">${chainNote(AQ)}<table class="ctab"><thead><tr><th>Question</th><th>${blind ? "Side A" : "Opened the case"}</th><th>${blind ? "Side B" : "Other side"}</th><th></th></tr></thead><tbody>${P.questions.map((q, i) => `<tr><td>${i + 1}. ${esc(q.text)}</td><td data-l="${blind ? "Side A" : "Opener"}">${AQ.all[i] ? "—" : c.filerIn ? yn(fa[i]) : "…"}</td><td data-l="${blind ? "Side B" : "Other side"}">${AQ.all[i] ? "—" : c.deciderIn ? yn(da[i]) : "…"}</td><td>${AQ.all[i] ? chainBadge(AQ, i) : c.filerIn && c.deciderIn ? (dis[i] ? `<span class="badge warn">Disputed</span>` : `<span class="badge ok">Agreed</span>`) : ""}${c.status === 2 && dis[i] ? ` Reviewer: <b>${yn(fin[i])}</b>` : ""}</td></tr>`).join("")}</tbody></table></div>
       ${c.status === 2 ? `<div class="res static" role="status"><div class="big">${esc(P.results[c.result])}</div><div class="why">${esc(TB.run(P, fin).why || "")}</div>${reasons.length ? `<p class="small">Reviewer's reason: “${esc(reasons[reasons.length - 1].note)}”</p>` : ""}${RV.isReviewer(W().account(), cc) && RV.saved(CFG.chainId, V4().cases, id) ? `<div class="row">${RV.downloadLink(RV.saved(CFG.chainId, V4().cases, id), id)}<span class="small">Send this file to both sides. They can drop it on this page to check it matches the recorded fingerprint.</span></div>` : ""}</div>` : ""}
       <div class="card" style="padding:14px 28px"><table class="vt facts" style="margin:0"><tbody><tr><td>Reviewer</td><td>${!hasReviewer(c) ? "None agreed yet. The two sides choose one if they disagree." : (c.reviewerPasskey || 0n) > 0n ? `<span data-ridpk="${c.reviewerPasskey}">Passkey account #${c.reviewerPasskey}</span> · <a href="#reviewer/pk${c.reviewerPasskey}">profile and record</a>` : `<span data-rid="${c.reviewer}" data-rid-short></span> · <a href="#reviewer/${c.reviewer}">record</a><details class="agmore"><summary class="small">About the reviewer</summary><p class="small" style="margin:6px 0 0"><span data-rid="${c.reviewer}"></span></p></details>`}</td></tr>
-        ${c.v8 && hasReviewer(c) ? `<tr><td>Appointment</td><td>${c.accepted ? "Accepted by the reviewer" : "Not accepted yet"}${c.volunteer ? " · volunteering, no fee" : ""}</td></tr>${c.termsHash !== ZERO32 ? `<tr><td>Fee terms</td><td>fingerprint <code>${c.termsHash.slice(0, 12)}…</code></td></tr>` : ""}` : ""}${(c.v8 && hasReviewer(c) && !c.volunteer && window.TB_PAID) ? `<tr><td>Reviewer's fee</td><td id="paidst"></td></tr>` : ""}</tbody></table></div>
+        ${c.v8 && hasReviewer(c) ? `<tr><td>Appointment</td><td>${c.accepted ? "Accepted by the reviewer" : "Not accepted yet"}${c.volunteer ? " · volunteering, no fee" : ""}</td></tr>${c.termsHash !== ZERO32 ? `<tr><td>Fee terms</td><td>fingerprint <code>${c.termsHash.slice(0, 12)}…</code></td></tr>` : ""}` : ""}${c.v8 && hasReviewer(c) && window.TB_ESCROW ? `<tr><td>Reviewer's fee</td><td id="paidst"></td></tr>` : ""}</tbody></table></div>
       ${c.status === 0 ? `<p class="small mute">Answers due by ${when(c.answerBy)}.</p>` : c.status === 1 ? `<p class="small mute">The reviewer has until ${when(c.reviewBy)}. Reviewer ${c.reviewerAcked ? "has taken part" : "has not yet confirmed taking part"}.</p>` : ""}
       ${blind ? `<div class="note"><b>You are the reviewer, so names are hidden to reduce bias.</b> Side A opened the case and Side B is the other side. Addresses are still public on the blockchain; this only keeps them off the page you decide from. <button class="btn small ghost" id="shownames" type="button">Show addresses</button></div>` : ""}
       ${reasons.length ? `<div class="card" id="rvreasons"><h3>Reviewer's reasons</h3>${reasons.map(r => `<p>“${esc(r.note)}”</p><p class="small mute">The full written statement is kept by the reviewer. Its fingerprint is <code>${r.hash.slice(0, 18)}…</code>; drop the file you were sent below to check it is identical and to see which evidence it lists.</p>`).join("")}</div>` : c.status === 2 ? `<div class="note" id="rvreasons">The reviewer recorded no written reasons for this decision.</div>` : ""}
@@ -698,7 +701,7 @@
     const lc = x => String(x || "").toLowerCase(), expired = (c.status === 0 && Date.now() / 1000 > c.answerBy) || (c.status === 1 && Date.now() / 1000 > c.reviewBy);
     const roleOf = me => !me ? "none" : [c.filer.wallet, c.decider.wallet, c.filerOp, c.deciderOp].some(x => !isZero(x) && lc(x) === me) ? "business" : !isZero(c.reviewer) && lc(c.reviewer) === me ? "reviewer" : "other";
     const wacts0 = () => $("#wacts"), btn = (label, cls, fn, rerender) => { const b = document.createElement("button"); b.className = "btn small " + cls; b.type = "button"; b.textContent = label; b.onclick = act(fn, rerender); wacts0().appendChild(b); };
-    if ($("#paidst")) window.TB_PAID.status($("#paidst"), V4().cases, id, partyOf(c), c.termsHash);
+    if ($("#paidst")) window.TB_ESCROW.feeLine($("#paidst"), id, partyOf(c), c.termsHash, c.volunteer);
     const drawWallet = async me => {
       const role = roleOf(me), mine = role === "business" ? (lc(c.filer.wallet) === me || lc(c.filerOp) === me ? c.filerIn : c.deciderIn) : false;
       const head = role === "business" ? `<h3>You are the business in this case</h3>` : role === "reviewer" ? `<h3>You are the reviewer in this case</h3>` : role === "other" ? `<h3>This wallet is not part of this case</h3>` : `<h3>Are you the business or the reviewer?</h3>`;
@@ -709,11 +712,11 @@
       if (role === "business") {
         if (live && !mine && c.status === 0) btn("Answer the questions", "", async () => { $("#ans").innerHTML = answerForm(P, undefined, undefined, autoOf(c, nQ).all); bindAnswer(c, P, id); }, false);
         if (live) btn("Add evidence", "ghost plus", async () => { $("#ans").innerHTML = evidenceForm(P, id); bindEvidence($("#ans"), id, async e => { msg.className = "small mute"; msg.textContent = "Confirm in your wallet…"; await W().send(V4().cases, enc("attachEvidence", ["uint256", "uint8", "bytes32", "string"], [Number(id), e.question, e.hash, e.note])); msg.className = "small ok"; msg.textContent = "✓ Recorded on X Layer."; }, () => { const b = document.createElement("button"); b.className = "btn small"; b.type = "button"; b.textContent = "Show the updated case"; b.onclick = () => pkCase(id); $("#evout").appendChild(b); }); }, false);
-        if (live && hasReviewer(c) && window.TB_ESCROW && window.TB_ESCROW.linkFor(id, V4().cases) && (c.termsHash !== ZERO32 || window.TB_ESCROW.namedOk())) wal.insertAdjacentHTML("beforeend", `<p class="small">Paying the reviewer's fee? ${window.TB_ESCROW.linkFor(id, V4().cases)}. It goes to the reviewer only if they decide, and comes back to you otherwise.</p>`);
+        if (live && hasReviewer(c) && window.TB_ESCROW && window.TB_ESCROW.linkFor(id, V4().cases) && (c.termsHash !== ZERO32 || window.TB_ESCROW.namedOk())) wal.insertAdjacentHTML("beforeend", `<p class="small">${window.TB_ESCROW.linkFor(id, V4().cases)}: it goes to the reviewer only if they decide, and comes back to you otherwise.</p>`);
       }
       if (role === "reviewer") {
         if (c.status === 1) btn("Decide the disputed questions", "", async () => { if (!blind && RV.isReviewer(W().account(), cc) && namesFor2 !== Number(id)) { await pkCase(id, {review: true}); return; } $("#ans").innerHTML = answerForm(P, dis, window.TB_REVIEW.fields()); window.TB_REVIEW.bind($("#ans")); bindReview(P, dis, id, ev, c); }, false);
-        if (c.v8 && !c.volunteer && window.TB_PAID) window.TB_PAID.find(V4().cases, id, partyOf(c), c.termsHash).then(v => { if (!v && $("#wacts")) btn("I've been paid", "ghost", async () => { await window.TB_PAID.confirm(V4().cases, id, partyOf(c), c.termsHash); }); });
+        if (c.v8 && !c.volunteer && window.TB_ESCROW && window.TB_ESCROW.on()) wal.insertAdjacentHTML("beforeend", `<p class="small">Your fee is paid through escrow. <a href="#escrow/${id}">See it, and name where you want to be paid</a>.</p>`);
         if (live && !c.v8) btn("Confirm I am taking part", "ghost", async () => { await W().send(V4().cases, enc("acknowledgeReviewer", ["uint256"], [Number(id)])); });
         if (c.status === 0) wal.insertAdjacentHTML("beforeend", `<p class="small mute">The two sides are still answering. If they disagree, the disputed questions come to you here.</p>`);
       }
