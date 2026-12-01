@@ -55,6 +55,7 @@ h3{font-size:22px;margin:1em 0 .35em}h4{font-size:18px;margin:1em 0 .25em}
 .mine-sum{padding:20px 26px}.mine-todo{margin:6px 0 8px;padding-left:20px}.mine-todo li{margin:4px 0}.mine-closed,.mine-new{margin:14px 0}.mine-closed>summary,.mine-new>summary{cursor:pointer;padding:10px 0}
 .aghead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.aghead h3{margin:0}.agsum{display:grid;grid-template-columns:110px 1fr;gap:8px 16px;font-size:15px;margin:12px 0 10px}.agsum>span:nth-child(odd){color:var(--stone)}.agmore{margin:2px 0 10px}.agmore summary{cursor:pointer}.agopen{margin:8px 0 4px}.agopen a{margin-right:6px}
 .navcount{display:inline-block;min-width:18px;height:18px;line-height:18px;margin-left:5px;padding:0 5px;border-radius:9px;background:#c0392b;color:#fff;font-size:11px;text-align:center;vertical-align:1px}
+.plist{margin:8px 0 16px}.prow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;margin:8px 0;border-radius:16px;background:var(--card);text-decoration:none;color:inherit}.prow:hover{outline:1px solid rgba(0,0,0,.15)}.prow .mute{margin-left:6px}
 .esbar{height:8px;background:#fff;border-radius:99px;overflow:hidden;margin:4px 0 8px}.esbar span{display:block;height:100%;background:var(--ink,#111)}
 .dirbar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;margin:14px 0}.dirbar .field{flex:1 1 220px;margin:0}.dirbar .check{padding-bottom:12px}
 .dirgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}.dirgrid .card,.dircard{margin:0;padding:18px 20px;border-radius:22px;display:flex;flex-direction:column;gap:8px}
@@ -1688,9 +1689,18 @@ window.TB_ZH = {
  "Where should your fee be paid? Any address works, even an exchange deposit address. You sign it together with your acceptance.": "你的费用应付到哪里？任何地址均可，交易所充值地址也行。它会与你的接受一起签名。",
  "Step 1 of 3: confirm creating the escrow…": "第 1 步（共 3 步）：确认创建托管…",
  "Step 3 of 3: confirm putting it in…": "第 3 步（共 3 步）：确认放入费用…",
+ "Cases with customers": "与客户的案件",
+ "Agreements and cases with customers who use a passkey. Tap one to open it.": "与使用通行密钥的客户之间的协议和案件。点一下即可打开。",
+ "No open cases. A customer starts one from their phone, or you start one from an agreement.": "没有进行中的案件。客户可以在手机上发起，你也可以从协议中发起。",
+ "Withdrawn": "已撤回",
+ "still readable": "仍可查看",
+ "Cases between two wallets are on": "两个钱包之间的案件在",
+ "the wallet case page": "钱包案件页面",
+ "to make one.": "来创建一份。",
  "Version history": "版本历史"
 },
   patterns: [
+  [/^On earlier contracts \((\d+)\)$/, "旧版合约上（{1}）"],
   [/^Signed steps waiting to be submitted \((\d+)\)$/, "等待提交的已签名操作（{1}）"],
   [/^Step 2 of 3: (.+)$/, "第 2 步（共 3 步）：{1}"],
   [/^✓ Your fee \(([\d.,]+) USDT\) is locked in escrow\. You are paid when you decide\.$/, "✓ 你的费用（{1} USDT）已锁定在托管中。你做出决定后即可收到。"],
@@ -5892,12 +5902,22 @@ MY POLICY:
   }
   async function pkAll() {
     if (!deployed()) { notDeployed("Passkey cases"); return; }
-    main.innerHTML = `<h1>Passkey agreements and cases</h1><p class="lede">Everything opened with a customer's fingerprint or face. Cases between two wallets are on <a href="#case">the other case page</a>.</p><p class="mute" id="pkl">Reading from X Layer…</p>`;
+    main.innerHTML = `<h1>Cases with customers</h1><p class="lede">Agreements and cases with customers who use a passkey. Tap one to open it.</p><div id="pkl"><p class="mute">Reading from X Layer…</p></div>`;
     try {
-      const [ags0, cs0, old, oldAg] = await Promise.all([scan(V4().agreements, readAgreement), scan(V4().cases, readCase), legacyCases(), legacyAgreements()]), cs = [...cs0, ...old], ags = [...ags0, ...oldAg];
-      $("#pkl").outerHTML = `<div class="card"><h3>Agreements</h3>${ags.length ? ags.map(a => { const P = policyOf(a.ruleSetId); return `<p><a href="${agHref(a)}">Agreement #${a.id}</a>${a.legacy ? " (earlier contract)" : ""} · ${esc(P ? P.name : "rule set " + a.ruleSetId)} · ${a.cancelled ? "Withdrawn" : a.acceptedAt ? "In force" : "Waiting for the customer"}</p>`; }).join("") : `<p class="mute">None yet.</p>`}<p class="small"><a href="#pk/agree">Invite a customer with a fingerprint</a></p></div>
-        <div class="card"><h3>Cases</h3>${cs.length ? cs.map(c => { const P = policyOf(c.ruleSetId); return `<p><a href="${caseHref(c)}">Case #${c.id}</a>${c.legacy ? " (earlier contract)" : ""} · ${esc(P ? P.name : "rule set " + c.ruleSetId)} · ${esc(STATUS[c.status])}</p>`; }).join("") : `<p class="mute">None yet. Once an agreement is in force, a customer can start a dispute from <a href="#mine">My cases</a>, or you can start one from the agreement page.</p>`}</div>`;
-    } catch (e) { const l = $("#pkl"); if (l) l.textContent = "Could not read from X Layer right now. Try again in a moment."; }
+      const [ags0, cs0, old, oldAg] = await Promise.all([scan(V4().agreements, readAgreement), scan(V4().cases, readCase), legacyCases(), legacyAgreements()]);
+      const name = x => { const P = policyOf(x.ruleSetId); return esc(P ? P.name : "Rules #" + x.ruleSetId); };
+      const tone = st => st === 1 ? " warn" : st === 2 ? " ok" : "";
+      const caseRow = c => `<a class="prow" href="${caseHref(c)}"><span><b>Case #${c.id}</b> <span class="mute">${name(c)}</span></span><span class="badge${tone(c.status)}">${esc(STATUS[c.status])}</span></a>`;
+      const agState = a => a.cancelled ? ["Withdrawn", ""] : a.acceptedAt ? ["In force", " ok"] : ["Waiting for the customer", " warn"];
+      const agRow = a => { const [t, cl] = agState(a); return `<a class="prow" href="${agHref(a)}"><span><b>Agreement #${a.id}</b> <span class="mute">${name(a)}</span></span><span class="badge${cl}">${t}</span></a>`; };
+      const open = cs0.filter(c => c.status < 2), closed = cs0.filter(c => c.status >= 2), older = old.length + oldAg.length;
+      $("#pkl").innerHTML = `<div class="row" style="justify-content:flex-end;margin:0 0 6px"><a class="btn small" href="#deal/warranty">Invite a customer</a></div>
+        <h2>Open cases</h2><div class="plist">${open.length ? open.map(caseRow).join("") : `<p class="mute">No open cases. A customer starts one from their phone, or you start one from an agreement.</p>`}</div>
+        ${closed.length ? `<details class="mine-closed"><summary><b>Closed cases (${closed.length})</b></summary><div class="plist">${closed.map(caseRow).join("")}</div></details>` : ""}
+        <h2>Agreements</h2><div class="plist">${ags0.length ? ags0.map(agRow).join("") : `<p class="mute">None yet. <a href="#deal/warranty">Send a customer a deal link</a> to make one.</p>`}</div>
+        ${older ? `<details class="mine-closed"><summary><b>On earlier contracts (${older})</b> <span class="small mute">still readable</span></summary><div class="plist">${[...oldAg.map(agRow), ...old.map(caseRow)].join("")}</div></details>` : ""}
+        <p class="small mute">Cases between two wallets are on <a href="#case">the wallet case page</a>.</p>`;
+    } catch (e) { const l = $("#pkl"); if (l) l.innerHTML = `<p class="err">Could not read from X Layer right now. Try again in a moment.</p>`; }
   }
   async function pkCase(id, opts) {
     if (opts === true) opts = {review: true};

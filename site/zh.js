@@ -1207,9 +1207,18 @@ window.TB_ZH = {
  "Where should your fee be paid? Any address works, even an exchange deposit address. You sign it together with your acceptance.": "你的费用应付到哪里？任何地址均可，交易所充值地址也行。它会与你的接受一起签名。",
  "Step 1 of 3: confirm creating the escrow…": "第 1 步（共 3 步）：确认创建托管…",
  "Step 3 of 3: confirm putting it in…": "第 3 步（共 3 步）：确认放入费用…",
+ "Cases with customers": "与客户的案件",
+ "Agreements and cases with customers who use a passkey. Tap one to open it.": "与使用通行密钥的客户之间的协议和案件。点一下即可打开。",
+ "No open cases. A customer starts one from their phone, or you start one from an agreement.": "没有进行中的案件。客户可以在手机上发起，你也可以从协议中发起。",
+ "Withdrawn": "已撤回",
+ "still readable": "仍可查看",
+ "Cases between two wallets are on": "两个钱包之间的案件在",
+ "the wallet case page": "钱包案件页面",
+ "to make one.": "来创建一份。",
  "Version history": "版本历史"
 },
   patterns: [
+  [/^On earlier contracts \((\d+)\)$/, "旧版合约上（{1}）"],
   [/^Signed steps waiting to be submitted \((\d+)\)$/, "等待提交的已签名操作（{1}）"],
   [/^Step 2 of 3: (.+)$/, "第 2 步（共 3 步）：{1}"],
   [/^✓ Your fee \(([\d.,]+) USDT\) is locked in escrow\. You are paid when you decide\.$/, "✓ 你的费用（{1} USDT）已锁定在托管中。你做出决定后即可收到。"],

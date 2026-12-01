@@ -726,12 +726,22 @@
   }
   async function pkAll() {
     if (!deployed()) { notDeployed("Passkey cases"); return; }
-    main.innerHTML = `<h1>Passkey agreements and cases</h1><p class="lede">Everything opened with a customer's fingerprint or face. Cases between two wallets are on <a href="#case">the other case page</a>.</p><p class="mute" id="pkl">Reading from X Layer…</p>`;
+    main.innerHTML = `<h1>Cases with customers</h1><p class="lede">Agreements and cases with customers who use a passkey. Tap one to open it.</p><div id="pkl"><p class="mute">Reading from X Layer…</p></div>`;
     try {
-      const [ags0, cs0, old, oldAg] = await Promise.all([scan(V4().agreements, readAgreement), scan(V4().cases, readCase), legacyCases(), legacyAgreements()]), cs = [...cs0, ...old], ags = [...ags0, ...oldAg];
-      $("#pkl").outerHTML = `<div class="card"><h3>Agreements</h3>${ags.length ? ags.map(a => { const P = policyOf(a.ruleSetId); return `<p><a href="${agHref(a)}">Agreement #${a.id}</a>${a.legacy ? " (earlier contract)" : ""} · ${esc(P ? P.name : "rule set " + a.ruleSetId)} · ${a.cancelled ? "Withdrawn" : a.acceptedAt ? "In force" : "Waiting for the customer"}</p>`; }).join("") : `<p class="mute">None yet.</p>`}<p class="small"><a href="#pk/agree">Invite a customer with a fingerprint</a></p></div>
-        <div class="card"><h3>Cases</h3>${cs.length ? cs.map(c => { const P = policyOf(c.ruleSetId); return `<p><a href="${caseHref(c)}">Case #${c.id}</a>${c.legacy ? " (earlier contract)" : ""} · ${esc(P ? P.name : "rule set " + c.ruleSetId)} · ${esc(STATUS[c.status])}</p>`; }).join("") : `<p class="mute">None yet. Once an agreement is in force, a customer can start a dispute from <a href="#mine">My cases</a>, or you can start one from the agreement page.</p>`}</div>`;
-    } catch (e) { const l = $("#pkl"); if (l) l.textContent = "Could not read from X Layer right now. Try again in a moment."; }
+      const [ags0, cs0, old, oldAg] = await Promise.all([scan(V4().agreements, readAgreement), scan(V4().cases, readCase), legacyCases(), legacyAgreements()]);
+      const name = x => { const P = policyOf(x.ruleSetId); return esc(P ? P.name : "Rules #" + x.ruleSetId); };
+      const tone = st => st === 1 ? " warn" : st === 2 ? " ok" : "";
+      const caseRow = c => `<a class="prow" href="${caseHref(c)}"><span><b>Case #${c.id}</b> <span class="mute">${name(c)}</span></span><span class="badge${tone(c.status)}">${esc(STATUS[c.status])}</span></a>`;
+      const agState = a => a.cancelled ? ["Withdrawn", ""] : a.acceptedAt ? ["In force", " ok"] : ["Waiting for the customer", " warn"];
+      const agRow = a => { const [t, cl] = agState(a); return `<a class="prow" href="${agHref(a)}"><span><b>Agreement #${a.id}</b> <span class="mute">${name(a)}</span></span><span class="badge${cl}">${t}</span></a>`; };
+      const open = cs0.filter(c => c.status < 2), closed = cs0.filter(c => c.status >= 2), older = old.length + oldAg.length;
+      $("#pkl").innerHTML = `<div class="row" style="justify-content:flex-end;margin:0 0 6px"><a class="btn small" href="#deal/warranty">Invite a customer</a></div>
+        <h2>Open cases</h2><div class="plist">${open.length ? open.map(caseRow).join("") : `<p class="mute">No open cases. A customer starts one from their phone, or you start one from an agreement.</p>`}</div>
+        ${closed.length ? `<details class="mine-closed"><summary><b>Closed cases (${closed.length})</b></summary><div class="plist">${closed.map(caseRow).join("")}</div></details>` : ""}
+        <h2>Agreements</h2><div class="plist">${ags0.length ? ags0.map(agRow).join("") : `<p class="mute">None yet. <a href="#deal/warranty">Send a customer a deal link</a> to make one.</p>`}</div>
+        ${older ? `<details class="mine-closed"><summary><b>On earlier contracts (${older})</b> <span class="small mute">still readable</span></summary><div class="plist">${[...oldAg.map(agRow), ...old.map(caseRow)].join("")}</div></details>` : ""}
+        <p class="small mute">Cases between two wallets are on <a href="#case">the wallet case page</a>.</p>`;
+    } catch (e) { const l = $("#pkl"); if (l) l.innerHTML = `<p class="err">Could not read from X Layer right now. Try again in a moment.</p>`; }
   }
   async function pkCase(id, opts) {
     if (opts === true) opts = {review: true};
