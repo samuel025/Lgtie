@@ -1218,6 +1218,11 @@ window.TB_ZH = {
  "Where should your fee be paid?": "你的费用应付到哪里？",
  "The business has not put your fee in escrow yet. Once it is locked, you can accept the appointment, and you are paid when you decide.": "商家尚未把你的费用放入托管。费用锁定后，你就可以接受委任，做出决定后即可收到费用。",
  "The business pays the reviewer's fee through this escrow. You pay nothing.": "审核人的费用由商家通过此托管支付。你无需付费。",
+ "Do it for free": "免费审核",
+ "You can accept once it is locked, or do it for free now.": "费用锁定后即可接受，也可以现在选择免费审核。",
+ "You can also do it for free: choose": "你也可以免费审核：接受时在",
+ "when you accept on": "中选择",
+ "Any fee already put in then goes back to the business.": "已放入的费用会退还给商家。",
  "Version history": "版本历史"
 },
   patterns: [

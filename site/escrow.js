@@ -101,7 +101,7 @@
       <div class="row"><input type="text" id="es-new" inputmode="decimal" placeholder="Fee in USDT, e.g. 20" style="max-width:200px"><button class="btn" id="es-create" type="button">Put the fee in escrow</button><span id="es-cmsg" class="small"></span></div><p class="small mute">Your wallet asks you to confirm three times: create the escrow, allow exactly this amount, and put it in.</p></div>`
       : !hasRv ? `<p class="small">No reviewer is proposed on this case yet. Propose one first; an escrow is bound to one appointment.</p>` : !open ? "" : `<p class="small">The reviewer volunteered, so there is no fee to hold.</p>`;
     const createForm = role === "business" ? createForm0
-      : role === "reviewer" ? (list.length ? "" : `<p class="small">The business has not put your fee in escrow yet. Once it is locked, you can accept the appointment, and you are paid when you decide.</p>`)
+      : role === "reviewer" ? `${list.length ? "" : `<p class="small">The business has not put your fee in escrow yet. Once it is locked, you can accept the appointment, and you are paid when you decide.</p>`}<p class="small mute">You can also do it for free: choose <i>Do it for free</i> when you accept on <a href="#mine">My cases</a>. Any fee already put in then goes back to the business.</p>`
       : `<p class="small">The business pays the reviewer's fee through this escrow. You pay nothing.</p>`;
     if (stale()) return;
     $("#es-body").innerHTML = `<div id="es-pend"></div>` + (cards.length ? cards.join("") : `<p class="small mute">No escrow for this case yet.</p>`) + createForm;

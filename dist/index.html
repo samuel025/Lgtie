@@ -1700,6 +1700,11 @@ window.TB_ZH = {
  "Where should your fee be paid?": "你的费用应付到哪里？",
  "The business has not put your fee in escrow yet. Once it is locked, you can accept the appointment, and you are paid when you decide.": "商家尚未把你的费用放入托管。费用锁定后，你就可以接受委任，做出决定后即可收到费用。",
  "The business pays the reviewer's fee through this escrow. You pay nothing.": "审核人的费用由商家通过此托管支付。你无需付费。",
+ "Do it for free": "免费审核",
+ "You can accept once it is locked, or do it for free now.": "费用锁定后即可接受，也可以现在选择免费审核。",
+ "You can also do it for free: choose": "你也可以免费审核：接受时在",
+ "when you accept on": "中选择",
+ "Any fee already put in then goes back to the business.": "已放入的费用会退还给商家。",
  "Version history": "版本历史"
 },
   patterns: [
@@ -5645,7 +5650,7 @@ MY POLICY:
     div.innerHTML = `<h3>Case #${c.id}: ${esc(P.name)} <span class="badge">you are the reviewer</span></h3><p><span class="badge${c.status === 2 ? " ok" : ""}">${esc(STATUS[c.status])}</span> <span class="small mute">${c.status === 1 ? "You have until " + when(c.reviewBy) + " to decide." : ""}</span></p>
       <p class="small">${!ready ? "The two sides have not both approved you yet." : c.accepted ? "You accepted this appointment." : "Both sides approved you. Check the terms, then accept."}</p>${window.TB_ESCROW && window.TB_ESCROW.linkFor(c.id, V4().cases) && !c.volunteer ? `<p class="small">Your fee is paid through escrow: the business puts it in, and you are paid when you decide. <a href="#escrow/${c.id}">Name where you want to be paid</a> (any address, even an exchange deposit address).</p>` : ""}
       ${c.termsHash !== ZERO32 ? `<div class="card"><p class="small">The fee terms you are accepting. They arrive by themselves and are checked against what is recorded; if they do not appear, paste the text you were sent.</p><textarea class="ap-paste" rows="5" style="width:100%">${esc(text)}</textarea><p class="small ap-check"></p></div>` : ""}
-      ${ready && !c.accepted && c.acceptRequired ? `<p class="small ap-feest"></p><div class="row"><button class="btn" data-rc="accept" type="button" disabled>Accept this appointment</button><button class="btn ghost" data-rc="decline" type="button">Step down</button></div>` : ""}
+      ${ready && !c.accepted && c.acceptRequired ? `<p class="small ap-feest"></p><div class="row"><button class="btn" data-rc="accept" type="button" disabled>Accept this appointment</button><button class="btn ghost" data-rc="accept-free" type="button" disabled>Do it for free</button><button class="btn ghost" data-rc="decline" type="button">Step down</button></div>` : ""}
       ${canDecide ? `<h4>Decide the questions they answered differently</h4><div class="qs">${P.questions.map((q, i) => dis[i] ? `<div class="q"><div class="t">${i + 1}. ${esc(q.text)}</div><div class="yn" data-i="${i}"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div></div>` : "").join("")}</div>
         <label class="field"><span>Your reasons, in plain words (at least 20 characters). Both sides can read them.</span><textarea class="rc-why" rows="4" maxlength="1000"></textarea></label>
         <label class="check"><input type="checkbox" class="rc-coi"> <span>I have no relationship with either side that I have not declared.</span></label><div class="row"><button class="btn" data-rc="decide" type="button">Sign my decision</button></div>` : ""}
@@ -5658,12 +5663,13 @@ MY POLICY:
     const feeGate = async () => {
       const st = div.querySelector(".ap-feest"), btn = div.querySelector('[data-rc="accept"]'); if (!st || !btn) return;
       if (c.termsHash !== ZERO32 && !(await verify())) { st.className = "small ap-feest mute"; st.textContent = "Fetching the fee terms… (or paste the text you were sent above)."; btn.disabled = true; return; }
-      if (isVol()) { st.className = "small ap-feest"; st.textContent = "You volunteer: there is no fee."; btn.disabled = false; return; }
+      if (isVol()) { st.className = "small ap-feest"; st.textContent = "You volunteer: there is no fee."; btn.disabled = false; const fb0 = div.querySelector('[data-rc="accept-free"]'); if (fb0) fb0.hidden = true; return; }
       const e = window.TB_ESCROW ? await window.TB_ESCROW.forCase(c.id, r, c.termsHash).catch(() => null) : null;
       const ok = e && e.state === 1 && e.funded === e.amount;
       feeEsc = ok ? e : null;
-      st.className = "small ap-feest" + (ok ? " ok" : ""); st.innerHTML = ok ? `✓ Your fee (${window.TB_ESCROW.money(e.amount)}) is locked in escrow. You are paid when you decide.` : `Waiting for the business to put your fee in escrow${e ? ` (${window.TB_ESCROW.money(e.funded)} of ${window.TB_ESCROW.money(e.amount)} so far)` : ""}. You can accept once it is locked. <a href="#escrow/${c.id}">See the escrow</a>`;
+      st.className = "small ap-feest" + (ok ? " ok" : ""); st.innerHTML = ok ? `✓ Your fee (${window.TB_ESCROW.money(e.amount)}) is locked in escrow. You are paid when you decide.` : `Waiting for the business to put your fee in escrow${e ? ` (${window.TB_ESCROW.money(e.funded)} of ${window.TB_ESCROW.money(e.amount)} so far)` : ""}. You can accept once it is locked, or do it for free now. <a href="#escrow/${c.id}">See the escrow</a>`;
       btn.disabled = !ok;
+      const fb = div.querySelector('[data-rc="accept-free"]'); if (fb) fb.hidden = isVol(), fb.disabled = false;
       if (ok && isZero(e.payout) && !div.querySelector(".rc-payto")) st.insertAdjacentHTML("afterend", `<label class="field" style="margin-top:8px"><span>Where should your fee be paid? Any address works, even an exchange deposit address. You sign it together with your acceptance.</span><input type="text" class="rc-payto" placeholder="0x…" autocomplete="off"></label>`);
     };
     if (paste) paste.addEventListener("input", feeGate); feeGate();
@@ -5673,9 +5679,9 @@ MY POLICY:
     const pack = (data, summary, to) => { const t = to || V4().cases, pk = packOf(t, data, summary), link = location.href.split("#")[0] + "#relay/" + pk; relayPost(actsTag(t), {pack: pk});
       return `<div class="note ok-note"><b>Signed.</b> ${esc(summary)}<br><span class="small mute">It waits on the case page, where the business (or anyone with a wallet) submits it with one tap.</span><div class="row"><button class="btn small ghost" data-cp type="button" data-link="${esc(link)}">Or copy the link for whoever submits it</button></div></div>`; };
     div.querySelectorAll("[data-rc]").forEach(b => b.onclick = () => run(async () => {
-      if (b.dataset.rc === "accept") {
+      if (b.dataset.rc === "accept" || b.dataset.rc === "accept-free") {
         if (c.termsHash !== ZERO32 && !(await verify())) throw new Error("Paste the exact fee terms first, so you know what you are accepting.");
-        const vol = isVol(), sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.accept(c.id, r, c.termsHash, vol), credentialId});
+        const vol = isVol() || b.dataset.rc === "accept-free", sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.accept(c.id, r, c.termsHash, vol), credentialId});
         const html = pack(enc("acceptAppointmentSigned", ["uint256", "bytes32", "bool", K.SIGAUTH], [c.id, c.termsHash, vol, sg]), "Accept the appointment for case #" + c.id);
         const pt = div.querySelector(".rc-payto"), to = pt ? pt.value.trim() : "";
         if (!vol && feeEsc && to) {
@@ -6124,7 +6130,7 @@ MY POLICY:
       <div class="row"><input type="text" id="es-new" inputmode="decimal" placeholder="Fee in USDT, e.g. 20" style="max-width:200px"><button class="btn" id="es-create" type="button">Put the fee in escrow</button><span id="es-cmsg" class="small"></span></div><p class="small mute">Your wallet asks you to confirm three times: create the escrow, allow exactly this amount, and put it in.</p></div>`
       : !hasRv ? `<p class="small">No reviewer is proposed on this case yet. Propose one first; an escrow is bound to one appointment.</p>` : !open ? "" : `<p class="small">The reviewer volunteered, so there is no fee to hold.</p>`;
     const createForm = role === "business" ? createForm0
-      : role === "reviewer" ? (list.length ? "" : `<p class="small">The business has not put your fee in escrow yet. Once it is locked, you can accept the appointment, and you are paid when you decide.</p>`)
+      : role === "reviewer" ? `${list.length ? "" : `<p class="small">The business has not put your fee in escrow yet. Once it is locked, you can accept the appointment, and you are paid when you decide.</p>`}<p class="small mute">You can also do it for free: choose <i>Do it for free</i> when you accept on <a href="#mine">My cases</a>. Any fee already put in then goes back to the business.</p>`
       : `<p class="small">The business pays the reviewer's fee through this escrow. You pay nothing.</p>`;
     if (stale()) return;
     $("#es-body").innerHTML = `<div id="es-pend"></div>` + (cards.length ? cards.join("") : `<p class="small mute">No escrow for this case yet.</p>`) + createForm;
