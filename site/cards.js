@@ -128,8 +128,9 @@
       ? `<div class="card"><h3>Your turn</h3><p class="small">${d.b ? esc(d.b) : "They"} signed. Check the deal above, then sign with your passkey on this phone. No wallet, no fee.</p><div class="row"><button class="btn" id="cd-sign" type="button">Sign with my passkey</button></div><p id="cd-msg" class="small"></p></div>`
       : `<div class="note">${d.b ? esc(d.b) : "They"} signed. This is now waiting for ${d.a ? esc(d.a) : "the sender"} to sign on their phone${my ? ". This phone's passkey is not the one named on the deal" : ""}.</div>`;
     else body = `<div class="note ok-note"><b>✓ Signed by both.</b> This card is a record that you both agreed to these terms. ${id ? `It is recorded on X Layer as <a href="#pk/agreement/${id}">agreement #${id}</a>.` : "Nothing is on X Layer yet, and nothing needs to be unless there is a dispute."}</div>
-      ${id ? `<div class="card"><h3>Next</h3><p class="small">The agreement is in force. To start a dispute, open <a href="#mine">My cases</a> on your phone, tap <i>Find my cases with my passkey</i> and start it from the agreement.</p></div>`
-        : `<div class="card"><h3>If something goes wrong</h3><p class="small">Record this card on X Layer so a case can start. Anyone can do it and pays the small network fee, so it can be you, the other person or a friend with a wallet. After that, whoever starts the dispute signs it with their passkey.</p>
+      ${id ? ((isSender || isOther) ? `<div class="card"><h3>Start a dispute</h3><p class="small">The agreement is in force as agreement #${id}. If something has gone wrong, sign to open a case. It then waits on the <a href="#pk/agreement/${id}">agreement page</a>, where whoever has a wallet submits it with one tap.</p><div class="row"><button class="btn" id="cd-open" type="button">Start the dispute with my passkey</button></div><div id="cd-om" class="small"></div></div>`
+          : `<div class="card"><h3>Next</h3><p class="small">The agreement is in force as agreement #${id}. Either side can start a dispute from their phone.</p></div>`)
+        : `<div class="card"><h3>If something goes wrong</h3><p class="small">Starting a dispute takes two steps. First, someone with a wallet records this card on X Layer (one button below, or send them the link). ${isSender || isOther ? "This page notices by itself when it is recorded and then lets you sign to open the case." : "Then either side signs to open the case."}</p>
           ${expired ? `<p class="err small">This card has expired and can no longer be recorded.</p>` : `<div class="row"><button class="btn" id="cd-rec" type="button">Record it on X Layer with my wallet</button><button class="btn ghost" id="cd-cp" type="button">Copy a link for someone with a wallet</button></div><p id="cd-msg" class="small"></p>`}</div>`}`;
     main.innerHTML = `<h1>Agreement card</h1><p class="lede">${d.a ? esc(d.a) : "Someone"} and ${d.b ? esc(d.b) : "the other person"} agreed the rules for ${d.w ? "<b>" + esc(d.w) + "</b>" : "a deal"} before any money moved.</p>${deal}${who}${body}
       <p class="small mute">Not a court, an arbitration or legal advice. It records what you both agreed to, and the published rules decide how a dispute is settled. <a href="#cards">Cards saved on this phone</a></p>`;
@@ -142,6 +143,15 @@
           ${n ? `<details><summary class="small">If ${d.b ? esc(d.b) : "they"} do not see it, send this message</summary>` : ""}<textarea id="cd-msgbox" rows="3" readonly>${esc(text)}</textarea>${D().shareHtml("cd-share", text, l)}${n ? "</details>" : ""}<p class="small"><a href="#card/${b64(C2)}">Open the finished card</a></p>`;
         D().bindShare("cd-share", text);
       } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); $("#cd-sign").disabled = false; }
+    };
+    if (complete && !id && (isSender || isOther)) { const t0 = blob, poll = setInterval(async () => { if (location.hash !== "#card/" + t0) { clearInterval(poll); return; } if (await recorded(C)) { clearInterval(poll); page(t0); } }, 6000); }   // recorded by someone else: move on by itself
+    if ($("#cd-open")) $("#cd-open").onclick = async () => {
+      const m = $("#cd-om"); $("#cd-open").disabled = true; m.className = "small mute"; m.textContent = "Follow your device's prompt…";
+      try { const acc = await P().findAccount(); if (!acc.accountId) throw new Error("This phone's passkey has no account yet.");
+        const z32 = "0x" + "0".repeat(64), s = await P().signAction({accountId: acc.accountId, consumer: V8().cases, payloadHash: K.payload.open(id, z32, isSender), credentialId: acc.credentialId});
+        m.className = "small"; m.innerHTML = P().packBox(V8().cases, enc("openFromAgreementSigned", ["uint256", "bytes32", "bool", K.SIGAUTH], [id, z32, isSender, s]), "Start a dispute under agreement #" + id, ZERO);
+        const cp = m.querySelector("#cplink"); if (cp) cp.onclick = e => navigator.clipboard.writeText(cp.dataset.link).then(() => { e.target.textContent = "Copied"; }, () => {});
+      } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); $("#cd-open").disabled = false; }
     };
     if ($("#cd-cp")) $("#cd-cp").onclick = e => { const t = link(C); navigator.clipboard.writeText(t).then(() => { e.target.textContent = "Copied"; }, () => prompt("Copy this:", t)); };
     if ($("#cd-rec")) $("#cd-rec").onclick = async () => {

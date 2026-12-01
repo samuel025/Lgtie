@@ -146,10 +146,11 @@ ok("on-chain: the reviewer is the passkey account, the terms fingerprint is reco
 // ---- 10. Samuel must see the exact terms before approving
 await go(S.p, "#mine"); await click(S.p, "#find");
 ok("Samuel is told the other side proposed that reviewer, with the fingerprint and a place to paste the terms", await until(async () => /proposed\s+passkey account #/.test(await T(S.p, "#cs")) && !!(await S.p.$('#cs [data-ap="approve"]'))), await T(S.p, "#cs"));
-await click(S.p, '#cs [data-ap="approve"]');
-ok("approving without the terms is refused", await until(async () => /Paste the exact terms text first/.test(await T(S.p, "#cs .rv-out"))), await T(S.p, "#cs .rv-out"));
+ok("the proposed terms arrive on Samuel's card by themselves, checked against the chain, so he pastes nothing", await until(async () => (await S.p.$eval("#cs .ap-paste", e => e.value)) === terms && /These are the terms recorded on-chain/.test(await T(S.p, "#cs .ap-check"))), await T(S.p, "#cs .ap-check"));
 await S.p.$eval("#cs .ap-paste", e => { e.value = "LGtie reviewer appointment\nFee: free"; e.dispatchEvent(new Event("input")); });
 ok("terms that are not the recorded ones are flagged", await until(async () => /does not match the terms recorded on-chain/.test(await T(S.p, "#cs .ap-check"))), await T(S.p, "#cs .ap-check"));
+await click(S.p, '#cs [data-ap="approve"]');
+ok("and cannot be approved", await until(async () => /Paste the exact terms text first/.test(await T(S.p, "#cs .rv-out"))), await T(S.p, "#cs .rv-out"));
 await S.p.$eval("#cs .ap-paste", (e, t) => { e.value = t; e.dispatchEvent(new Event("input")); }, terms);
 ok("the exact terms are recognised", await until(async () => /These are the terms recorded on-chain/.test(await T(S.p, "#cs .ap-check"))), await T(S.p, "#cs .ap-check"));
 await click(S.p, '#cs [data-ap="approve"]');
@@ -164,13 +165,14 @@ const ew = await wallet("#escrow/1");
 ok("the escrow page says it is beta and unaudited, has no owner and shows the cap", await until(async () => /Beta, unaudited/.test(await T(ew, "main")) && /no owner/.test(await T(ew, "main")) && /capped at 100 USDT/.test(await T(ew, "main"))), await T(ew, "main"));
 await ew.$eval("#es-new", e => { e.value = "200"; }); await click(ew, "#es-create");
 ok("a fee above the cap is refused before anything is sent", await until(async () => /above the cap/.test(await T(ew, "#es-cmsg"))), await T(ew, "#es-cmsg"));
-await ew.$eval("#es-new", e => { e.value = "20"; }); await click(ew, "#es-create");
-ok("the escrow is created for the current appointment", await until(async () => !!(await ew.$('.escard[data-i="0"]'))), await T(ew, "main"));
-await ew.$eval('.escard[data-i="0"] .es-amt', e => { e.value = "20"; }); await click(ew, '.escard[data-i="0"] [data-es="fund"]');
-ok("the business funds it (allowing exactly that amount first) and it shows fully funded", await until(async () => /fully funded/.test(await T(ew, '.escard[data-i="0"]'))), await T(ew, "main"));
+await go(ew, "#escrow/1");
+ok("the fee is filled in from the approved terms (fetched by themselves), so the business types nothing", await until(async () => (await ew.$eval("#es-new", e => e.value).catch(() => "")) === "20"), await ew.$eval("#es-new", e => e.value).catch(() => "none"));
+await click(ew, "#es-create");
+ok("one button creates the escrow, allows exactly the fee and puts it in: it shows fully funded", await until(async () => /fully funded/.test(await T(ew, '.escard[data-i="0"]')), 90000), await T(ew, "main"));
+ok("and the button to make another escrow for the same reviewer is gone", !(await ew.$("#es-create")));
 ok("on-chain: 20 USDT is held, bound to the passkey reviewer and the approved terms", (await words(ESC, "get(uint256)", 0))(5) === 20000000n && (await words(ESC, "get(uint256)", 0))(2) === BigInt(RID) && (await words(ESC, "get(uint256)", 0))(3) === a2(27));
-await ew.$eval("#es-new", e => { e.value = "10"; }); await click(ew, "#es-create"); await until(async () => !!(await ew.$('.escard[data-i="1"]')));
-await ew.$eval('.escard[data-i="1"] .es-amt', e => { e.value = "5"; }); await click(ew, '.escard[data-i="1"] [data-es="fund"]');
+send(RELAYER, ESC, "create(uint256,uint256)", 1, 10000000); send(RELAYER, MOCK, "approve(address,uint256)", ESC, 5000000); send(RELAYER, ESC, "fund(uint256,uint256)", 1, 5000000);   // a second escrow made directly, funded only in part
+await go(ew, "#escrow/1");
 ok("a second escrow is funded only in part", await until(async () => (await words(ESC, "get(uint256)", 1))(5) === 5000000n && /\(50%\)/.test(await T(ew, '.escard[data-i="1"]'))));
 await w(1000);
 await click(ew, '.escard[data-i="0"] [data-es="withdraw"]');
@@ -180,13 +182,23 @@ ok("with a dispute already waiting for review, the money cannot be taken back", 
 await go(RV.p, "#mine"); await click(RV.p, "#find");
 ok("Rafi's passkey finds the case where he is the reviewer", await until(async () => /you are the reviewer/.test(await T(RV.p, "#cs")) && /Both sides approved you/.test(await T(RV.p, "#cs"))), await T(RV.p, "#cs"));
 ok("his card says his fee is paid through escrow and links to where he names his payout", /Your fee is paid through escrow/.test(await T(RV.p, "#cs")) && !!(await RV.p.$('#cs a[href="#escrow/1"]')));
-ok("he cannot accept before checking the fee terms: the button stays locked and says why", await until(async () => /Paste the fee terms you were sent/.test(await T(RV.p, "#cs .ap-feest"))) && await RV.p.$eval('#cs [data-rc="accept"]', b => b.disabled), await T(RV.p, "#cs .ap-feest"));
-await RV.p.$eval("#cs .ap-paste", (e, t) => { e.value = t; e.dispatchEvent(new Event("input")); }, terms);
-ok("the terms he was sent match what is recorded", await until(async () => /These are the terms recorded on-chain/.test(await T(RV.p, "#cs .ap-check"))));
+ok("the fee terms arrive on his card by themselves and match what is recorded", await until(async () => (await RV.p.$eval("#cs .ap-paste", e => e.value)) === terms && /These are the terms recorded on-chain/.test(await T(RV.p, "#cs .ap-check"))), await T(RV.p, "#cs .ap-check"));
 ok("with the terms checked and the fee locked in escrow, accepting opens up", await until(async () => /Your fee \(20 USDT\) is locked in escrow/.test(await T(RV.p, "#cs .ap-feest")) && !(await RV.p.$eval('#cs [data-rc="accept"]', b => b.disabled))), await T(RV.p, "#cs .ap-feest"));
+const PAYEE = "0x7e57000000000000000000000000000000000a11";
+ok("the accept screen asks where his fee should be paid", await until(async () => !!(await RV.p.$("#cs .rc-payto"))), await T(RV.p, "#cs"));
+await RV.p.$eval("#cs .rc-payto", (e, v) => { e.value = v; }, PAYEE);
 await click(RV.p, '#cs [data-rc="accept"]');
-ok("he signs the acceptance", await until(async () => !!(await RV.p.$("#cs .rc-out [data-cp]"))), await T(RV.p, "#cs .rc-out"));
-await submit(await RV.p.$eval("#cs .rc-out [data-cp]", e => e.dataset.link));
+ok("he signs the acceptance and his payout address in one visit", await until(async () => (await RV.p.$$("#cs .rc-out [data-cp]")).length === 2), await T(RV.p, "#cs .rc-out"));
+const cpg = await wallet("#pk/case/1");
+ok("the case page shows his signed acceptance waiting, for whoever has a wallet", await until(async () => /Accept the appointment for case #1/.test(await T(cpg, "#pendacts"))), await T(cpg, "main"));
+await cpg.evaluate(() => [...document.querySelectorAll("#pendacts [data-pend]")][0].click());
+ok("one tap submits it from the case page", await until(async () => (await words(CASES, "get(uint256)", 1))(24) === 1n), await T(cpg, "#pendacts"));
+await cpg.close();
+const epg = await wallet("#escrow/1");
+ok("the escrow page shows his signed payout address waiting", await until(async () => /Pay my fee for case #1/.test(await T(epg, "#es-pend"))), await T(epg, "main"));
+await epg.evaluate(() => [...document.querySelectorAll("#es-pend [data-pend]")][0].click());
+ok("one tap submits it: the fee will go to his chosen address", await until(async () => BigInt((await words(ESC, "get(uint256)", 0))(6)) === BigInt(PAYEE)), await T(epg, "#es-pend"));
+await epg.close();
 const a3 = await words(CASES, "get(uint256)", 1);
 ok("on-chain he has accepted, not as a volunteer", a3(24) === 1n && a3(25) === 0n);
 
@@ -208,15 +220,7 @@ await submit(links[1]);
 const fin = await words(CASES, "get(uint256)", 1);
 ok("after the second the case is decided, with his answer on the disputed question", fin(32) === 2n && fin(20) === 127n, [fin(32), fin(20)].join(","));
 
-// ---- 12b. Rafi names where to be paid, by passkey; anyone settles; the fee goes there; the partly funded escrow is refunded
-const PAYEE = "0x7e57000000000000000000000000000000000a11";
-await go(RV.p, "#escrow/1");
-ok("he sees his escrow, fully funded, and a passkey button to name his payout", await until(async () => /fully funded/.test(await T(RV.p, '.escard[data-i="0"]')) && !!(await RV.p.$('.escard[data-i="0"] [data-es="payout"][data-pk="' + RID + '"]'))), await T(RV.p, "main"));
-await w(1500); await RV.p.$eval('.escard[data-i="0"] details', e => { e.open = true; }); await RV.p.$eval('.escard[data-i="0"] .es-to', (e, v) => { e.value = v; }, PAYEE);
-await click(RV.p, '.escard[data-i="0"] [data-es="payout"]');
-ok("he signs it with his passkey and gets a link for anyone with a wallet", await until(async () => !!(await RV.p.$('.escard[data-i="0"] #cplink'))), await T(RV.p, '.escard[data-i="0"]'));
-await submit(await RV.p.$eval('.escard[data-i="0"] #cplink', e => e.dataset.link));
-ok("on-chain the payout is his chosen address", BigInt((await words(ESC, "get(uint256)", 0))(6)) === BigInt(PAYEE));
+// ---- 12b. anyone settles; the fee goes to the address he signed when accepting; the partly funded escrow is refunded
 const ew2 = await wallet("#escrow/1");
 ok("the escrow says the reviewer decided, and the other says it was never fully funded", await until(async () => /Settle: the reviewer decided the case/.test(await T(ew2, '.escard[data-i="0"]')) && /Settle: the fee was never fully funded/.test(await T(ew2, '.escard[data-i="1"]'))), await T(ew2, "main"));
 await click(ew2, '.escard[data-i="0"] [data-es="settle"]'); await until(async () => /Paid to the reviewer/.test(await T(ew2, '.escard[data-i="0"]')));
@@ -267,9 +271,7 @@ await go(S.p, "#mine"); await click(S.p, "#find");
 ok("the business's case card offers the escrow for the reviewer named in the agreement", await until(async () => /named in your agreement/.test(await T(S.p, "#cs")) && !!(await S.p.$('#cs a[href="#escrow/2"]'))), await T(S.p, "#cs"));
 const ew3 = await wallet("#escrow/2");
 await until(async () => !!(await ew3.$("#es-new"))); await ew3.$eval("#es-new", e => { e.value = "5"; }); await click(ew3, "#es-create");
-await until(async () => !!(await ew3.$(".escard"))); await w(1000);
-await ew3.$eval(".escard .es-amt", e => { e.value = "5"; }); await click(ew3, '.escard [data-es="fund"]');
-ok("a wallet creates and funds it, bound to the named reviewer and paid at their wallet", await until(async () => /fully funded/.test(await T(ew3, ".escard")) && /Bound to the reviewer named in the agreement/.test(await T(ew3, ".escard"))), await T(ew3, "main"));
+ok("one button creates and funds it, bound to the named reviewer and paid at their wallet", await until(async () => /fully funded/.test(await T(ew3, ".escard")) && /Bound to the reviewer named in the agreement/.test(await T(ew3, ".escard")), 90000), await T(ew3, "main"));
 const e3 = await words(ESC, "get(uint256)", 2);
 ok("on-chain: case 2, no terms fingerprint, 5 USDT held, payout = the reviewer's wallet", e3(0) === 2n && e3(3) === 0n && e3(5) === 5000000n && e3(6) === BigInt(REVIEWER));
 

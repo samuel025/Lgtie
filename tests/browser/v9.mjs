@@ -104,6 +104,8 @@ await rec.close();
 const ag = await words(AG4, "get(uint256)", AGN);
 ok("on-chain it is an agreement between two new passkey accounts with no wallets, accepted at once, with no reviewer", ag(0) === 0n && ag(1) > 0n && ag(2) === 0n && ag(3) > 0n && ag(10) > 0n && ag(6) === 0n);
 ok("the same card cannot be recorded twice", await (async () => { const r2 = await wallet(finalLink.slice(finalLink.indexOf("#"))); const good = await until(async () => /recorded on X Layer as/.test(await T(r2, "main"))); await r2.close(); return good; })());
+await go(A.p, finalLink.slice(finalLink.indexOf("#")));
+ok("once recorded, her card page offers to start the dispute right there, with her passkey", await until(async () => !!(await A.p.$("#cd-open")) && /Start a dispute/.test(await T(A.p, "main"))), await T(A.p, "main"));
 
 // ---- 6. Amina opens a case by passkey; someone else submits it
 await go(A.p, "#mine"); await click(A.p, "#find");
@@ -148,10 +150,11 @@ ok("on-chain: the reviewer is the passkey account, the terms fingerprint is reco
 // ---- 10. Samuel must see the exact terms before approving
 await go(S.p, "#mine"); await click(S.p, "#find");
 ok("Samuel is told the other side proposed that reviewer, with the fingerprint and a place to paste the terms", await until(async () => /proposed\s+passkey account #/.test(await T(S.p, "#cs")) && !!(await S.p.$('#cs [data-ap="approve"]'))), await T(S.p, "#cs"));
-await click(S.p, '#cs [data-ap="approve"]');
-ok("approving without the terms is refused", await until(async () => /Paste the exact terms text first/.test(await T(S.p, "#cs .rv-out"))), await T(S.p, "#cs .rv-out"));
+ok("the proposed terms arrive on Samuel's card by themselves, checked against the chain, so he pastes nothing", await until(async () => (await S.p.$eval("#cs .ap-paste", e => e.value)) === terms && /These are the terms recorded on-chain/.test(await T(S.p, "#cs .ap-check"))), await T(S.p, "#cs .ap-check"));
 await S.p.$eval("#cs .ap-paste", e => { e.value = "LGtie reviewer appointment\nFee: free"; e.dispatchEvent(new Event("input")); });
 ok("terms that are not the recorded ones are flagged", await until(async () => /does not match the terms recorded on-chain/.test(await T(S.p, "#cs .ap-check"))), await T(S.p, "#cs .ap-check"));
+await click(S.p, '#cs [data-ap="approve"]');
+ok("and cannot be approved", await until(async () => /Paste the exact terms text first/.test(await T(S.p, "#cs .rv-out"))), await T(S.p, "#cs .rv-out"));
 await S.p.$eval("#cs .ap-paste", (e, t) => { e.value = t; e.dispatchEvent(new Event("input")); }, terms);
 ok("the exact terms are recognised", await until(async () => /These are the terms recorded on-chain/.test(await T(S.p, "#cs .ap-check"))), await T(S.p, "#cs .ap-check"));
 await click(S.p, '#cs [data-ap="approve"]');
@@ -163,9 +166,7 @@ ok("both sides have approved, and the reviewer cannot decide yet because he has 
 // ---- 11. the reviewer, with only a passkey, checks the terms and accepts
 await go(RV.p, "#mine"); await click(RV.p, "#find");
 ok("Rafi's passkey finds the case where he is the reviewer", await until(async () => /you are the reviewer/.test(await T(RV.p, "#cs")) && /Both sides approved you/.test(await T(RV.p, "#cs"))), await T(RV.p, "#cs"));
-ok("he cannot accept before checking the fee terms: the button stays locked and says why", await until(async () => /Paste the fee terms you were sent/.test(await T(RV.p, "#cs .ap-feest"))) && await RV.p.$eval('#cs [data-rc="accept"]', b => b.disabled), await T(RV.p, "#cs .ap-feest"));
-await RV.p.$eval("#cs .ap-paste", (e, t) => { e.value = t; e.dispatchEvent(new Event("input")); }, terms);
-ok("the terms he was sent match what is recorded", await until(async () => /These are the terms recorded on-chain/.test(await T(RV.p, "#cs .ap-check"))));
+ok("the fee terms arrive on his card by themselves and match what is recorded", await until(async () => (await RV.p.$eval("#cs .ap-paste", e => e.value)) === terms && /These are the terms recorded on-chain/.test(await T(RV.p, "#cs .ap-check"))), await T(RV.p, "#cs .ap-check"));
 ok("as a volunteer he can accept at once", await until(async () => /You volunteer: there is no fee/.test(await T(RV.p, "#cs .ap-feest")) && !(await RV.p.$eval('#cs [data-rc="accept"]', b => b.disabled))), await T(RV.p, "#cs .ap-feest"));
 await click(RV.p, '#cs [data-rc="accept"]');
 ok("he signs the acceptance", await until(async () => !!(await RV.p.$("#cs .rc-out [data-cp]"))), await T(RV.p, "#cs .rc-out"));

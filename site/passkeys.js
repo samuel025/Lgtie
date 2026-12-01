@@ -135,11 +135,31 @@
   function packBox(to, data, summary, target) {
     const pack = packOf(to, data, summary), link = location.href.split("#")[0] + "#relay/" + pack, canPost = isRealAddr(target) && window.TB_NOSTR;
     if (canPost) setTimeout(() => deliver(target, pack), 0);
+    setTimeout(() => relayPost(actsTag(to), {pack}), 0);   // it also appears on the case page for anyone with a wallet (it can only do what was signed)
     const queued = lastSigned && lastSigned.queued;
     return `<div class="note ok-note" id="packbox"><b>Signed.</b> ${esc(summary)}<br>${queued ? `<span class="small">This is queued behind something you signed earlier that has not been submitted yet. They are submitted in order.</span><br>` : ""}
-      ${canPost ? `<span class="small" id="inboxst">Sending it to the other side's inbox…</span><br><span class="small mute">They see it when they open their inbox and submit it for you. It only does what you just approved, and it expires in 24 hours.</span>` : `<span class="small">Send this link to the person who will submit it (the business, or anyone with a wallet). It only does what you just approved, and it expires in 24 hours.</span>`}
+      ${canPost ? `<span class="small" id="inboxst">Sending it to the other side's inbox…</span><br><span class="small mute">They see it when they open their inbox and submit it for you. It only does what you just approved, and it expires in 24 hours.</span>` : `<span class="small">It now waits on the case page, where the business (or anyone with a wallet) submits it with one tap. You can also send them the link. It only does what you just approved, and it expires in 24 hours.</span>`}
       <div class="row"><button class="btn small ${canPost ? "ghost" : ""}" id="cplink" type="button" data-link="${esc(link)}">${canPost ? "Or copy the link and send it yourself" : "Copy the link"}</button></div><details><summary class="small">Show the signed action</summary><pre id="packtxt">${esc(link)}</pre></details></div>`;
   }
+  const actsTag = to => "lgtie-acts-" + String(to).toLowerCase().slice(2, 12);
+  /// Signed steps waiting to be submitted, for a page with a wallet: listens for packs sent to these contracts, keeps the ones `match` accepts and that would
+  /// succeed now (simulated), and shows each with a Submit button. `after` runs once something was submitted.
+  function pendingActs(el, contracts, match, after) {
+    if (!el || !window.TB_NOSTR) return; const seen = new Set(), rows = [];
+    const draw = () => { el.innerHTML = rows.length ? `<div class="card pend"><h3 style="margin-top:0">Signed steps waiting to be submitted (${rows.length})</h3><p class="small mute">Someone approved these with their passkey. Whoever has a wallet submits them and pays the tiny network fee; each one can only do what was signed.</p>${rows.map((r, i) => `<div class="row pendrow"><span class="small">${esc(String(r.o.summary || "A signed action").slice(0, 160))}</span><button class="btn small" type="button" data-pend="${i}">Submit with my wallet</button><span class="small pendm"></span></div>`).join("")}</div>` : "";
+      el.querySelectorAll("[data-pend]").forEach(b => b.onclick = async () => { const r = rows[Number(b.dataset.pend)], m = b.parentNode.querySelector(".pendm"); b.disabled = true; m.className = "small pendm mute"; m.textContent = "Confirm in your wallet…";
+        try { await W().connect(); if (window.TB_BILLING) await window.TB_BILLING.before(r.o, t => { m.textContent = t; }); await W().send(r.o.to, r.o.data); m.className = "small pendm ok"; m.textContent = "✓ Submitted"; if (after) setTimeout(after, 800); }
+        catch (e) { b.disabled = false; m.className = "small pendm err"; m.textContent = (e && e.message) || String(e); } }); };
+    contracts.filter(Boolean).forEach(to => relayWatch(actsTag(to), async o => {
+      if (!o || typeof o.pack !== "string" || seen.has(o.pack)) return; seen.add(o.pack);
+      const pp = parsePack(o.pack); if (!pp.o || !match(pp.o)) return;
+      try { await W().rpc("eth_call", [{from: "0x000000000000000000000000000000000000dEaD", to: pp.o.to, data: pp.o.data}, "latest"]); }
+      catch (e) { if (!/payment failed/.test((e && e.message) || "")) return; }   // only steps that would succeed now (a case fee is fine: it is paid on submit)
+      if (rows.some(r => r.o.data === pp.o.data)) return; rows.push({o: pp.o}); draw();
+    }));
+  }
+  const word0 = data => { try { return BigInt("0x" + String(data).slice(10, 74)); } catch (e) { return -1n; } };
+  const selOf = (name, types) => K.hex(K.call(name, types, types.map(t => t === "bool" ? false : t === "bytes32" ? "0x" + "0".repeat(64) : t === K.SIGAUTH ? [0, 0, 0, ["0x", "", 0, 0, 0, 0]] : t === K.PARTY ? [ZERO, 0] : t === "address" ? ZERO : 0))).slice(0, 10);
   async function deliver(target, pack) {
     const st = () => document.querySelector("#inboxst"); let n = 0;
     try { const N = window.TB_NOSTR, rel = N.relaysConfigured(), ev = await N.makeEvent(target, {v: 1, pack}); n = await N.publish(rel, ev); } catch (e) { n = 0; }
@@ -228,6 +248,25 @@
       } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); }
     };
   }
+  /// What needs this account now (and what is only waiting on others), shared by My cases and the badge on its menu link.
+  function todoFor(me, mineAg, open) {
+    const todo = [];
+    mineAg.forEach(a => { if (!a.cancelled && a.acceptedAt === 0 && a.counterparty.passkey === me) todo.push({to: "ag-" + a.id, t: `Accept or decline agreement #${a.id}`}); });
+    open.forEach(c => { const isRv = c.v8 && c.reviewerPasskey === me && c.filer.passkey !== me && c.decider.passkey !== me, mine = c.filer.passkey === me ? c.filerIn : c.deciderIn;
+      if (isRv && c.status === 1) todo.push({to: "mc-" + c.id, t: `Decide case #${c.id}: you are the reviewer`});
+      else if (!isRv && c.status === 0 && !mine) todo.push({to: "mc-" + c.id, t: `Answer the questions in case #${c.id}`});
+      else if (!isRv && c.status === 1) todo.push({to: "mc-" + c.id, t: `Case #${c.id} is waiting for the reviewer${hasReviewer(c) ? "" : ": choose one with the other side"}`, wait: true}); });
+    return todo;
+  }
+  /// A small count on the My cases menu link, from what this phone's account has waiting. No server: worked out from the chain when the site opens.
+  function setMineBadge(n) { document.querySelectorAll('#nav a[href="#mine"]').forEach(a => { let b = a.querySelector(".navcount"); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement("span"); b.className = "navcount"; b.dataset.notr = "1"; a.appendChild(b); } b.textContent = String(n); b.title = n + " thing" + (n === 1 ? "" : "s") + " need you"; }); }
+  async function mineBadge() {
+    let sv = null; try { sv = JSON.parse(localStorage.getItem("lgtie.mine") || "null"); } catch (e) {} if (!sv || !sv.accountId || !deployed()) return;
+    try { const me = BigInt(sv.accountId), [ags, cases] = await Promise.all([scan(V4().agreements, readAgreement), scan(V4().cases, readCase)]);
+      const mineAg = ags.filter(a => a.counterparty.passkey === me || a.proposer.passkey === me), open = cases.filter(c => c.status < 2 && (c.filer.passkey === me || c.decider.passkey === me || (c.v8 && c.reviewerPasskey === me)));
+      setMineBadge(todoFor(me, mineAg, open).filter(x => !x.wait).length); } catch (e) {}
+  }
+  if (typeof document !== "undefined") setTimeout(mineBadge, 2500);
   let mineGen = 0, mineShown = 0;
   async function renderMine(accountId, credentialId) {
     const list = $("#list"), my = ++mineGen; mineShown = Number(accountId); list.innerHTML = `<p class="mute">Reading from X Layer…</p>`;
@@ -237,13 +276,8 @@
     const mineCases = cases.filter(c => c.filer.passkey === BigInt(accountId) || c.decider.passkey === BigInt(accountId) || (c.v8 && c.reviewerPasskey === BigInt(accountId)));
     const me = BigInt(accountId), open = mineCases.filter(c => c.status < 2), closed = mineCases.filter(c => c.status >= 2);
     mineAg.forEach(a => { a.openCases = cases.filter(c => c.agreementId === a.id && c.status < 2 && (c.filer.passkey === me || c.decider.passkey === me)).map(c => c.id); });
-    const todo = [];
-    mineAg.forEach(a => { if (!a.cancelled && a.acceptedAt === 0 && a.counterparty.passkey === me) todo.push({to: "ag-" + a.id, t: `Accept or decline agreement #${a.id}`}); });
-    open.forEach(c => { const isRv = c.v8 && c.reviewerPasskey === me && c.filer.passkey !== me && c.decider.passkey !== me, mine = c.filer.passkey === me ? c.filerIn : c.deciderIn;
-      if (isRv && c.status === 1) todo.push({to: "mc-" + c.id, t: `Decide case #${c.id}: you are the reviewer`});
-      else if (!isRv && c.status === 0 && !mine) todo.push({to: "mc-" + c.id, t: `Answer the questions in case #${c.id}`});
-      else if (!isRv && c.status === 1) todo.push({to: "mc-" + c.id, t: `Case #${c.id} is waiting for the reviewer${hasReviewer(c) ? "" : ": choose one with the other side"}`, wait: true}); });
-    const act = todo.filter(x => !x.wait);
+    const todo = todoFor(me, mineAg, open);
+    const act = todo.filter(x => !x.wait); setMineBadge(act.length);
     list.innerHTML = `<div class="card mine-sum">${act.length ? `<h3 style="margin-top:0">Needs you now (${act.length})</h3>` : `<h3 style="margin-top:0">Nothing needs you right now</h3>`}
         ${todo.length ? `<ul class="mine-todo">${todo.map(x => `<li${x.wait ? ' class="mute"' : ""}><a href="#" data-goto="${x.to}">${esc(x.t)}</a></li>`).join("")}</ul>` : `<p class="small mute">${open.length ? "Your open cases are waiting on the other side." : "You have no open cases."}</p>`}
         <p class="small mute">${open.length} open case${open.length === 1 ? "" : "s"} · ${closed.length} closed · ${mineAg.length} agreement${mineAg.length === 1 ? "" : "s"}</p></div>
@@ -355,6 +389,22 @@
   const ZERO32 = "0x" + "0".repeat(64);
   const rememberTerms = async t => { const h = await hashText(t); try { localStorage.setItem("lgtie.terms." + h, t); } catch (e) {} return h; };
   const recallTerms = h => { try { return localStorage.getItem("lgtie.terms." + h) || ""; } catch (e) { return ""; } };
+  // ---------- small relay helpers: anything published here is either public by nature or checked against the chain before it is used ----------
+  async function relayPost(tag, obj) {
+    try { const N = window.TB_NOSTR; if (!N) return 0; const sk = crypto.getRandomValues(new Uint8Array(32)), ev = {pubkey: N.pubkeyOf(sk), created_at: Math.floor(Date.now() / 1000), kind: N.KIND, tags: [["t", tag]], content: JSON.stringify(obj)};
+      ev.id = await N.idOf(ev); ev.sig = await N.sign(N.unhex(ev.id), sk); return await N.publish(N.relaysConfigured(), ev); } catch (e) { return 0; }
+  }
+  /// Calls onItem(obj) for every message under this tag; returns a function that stops listening.
+  function relayWatch(tag, onItem) { try { const N = window.TB_NOSTR; return N.listen(N.relaysConfigured(), {kinds: [N.KIND], "#t": [tag], limit: 50}, ev => { try { onItem(JSON.parse(ev.content)); } catch (e) {} }); } catch (e) { return () => {}; } }
+  // The fee terms travel by themselves: the text is published under its own fingerprint, and a phone only uses a text whose fingerprint matches the chain.
+  const termsTag = h => "lgtie-terms-" + String(h).slice(2, 34);
+  const publishTerms = async t => relayPost(termsTag(await hashText(t)), {t});
+  function fetchTerms(h, ms = 6000) {
+    return new Promise(resolve => { let done = false, stop = null; const fin = v => { if (done) return; done = true; try { stop && stop(); } catch (e) {} resolve(v); };
+      stop = relayWatch(termsTag(h), async o => { if (o && typeof o.t === "string" && (await hashText(o.t)) === h) { await rememberTerms(o.t); fin(o.t); } }); setTimeout(() => fin(""), ms); });
+  }
+  /// Fills a terms box with the text fetched for this fingerprint, so nobody has to paste it.
+  const autoTerms = (h, paste, preEl) => { if (!paste || paste.value.trim()) return; fetchTerms(h).then(t => { if (!t || !paste.isConnected || paste.value.trim()) return; paste.value = t; paste.dispatchEvent(new Event("input", {bubbles: true})); if (preEl) preEl.innerHTML = termsCard(h, t); }); };
   /// A reviewer typed as a wallet address (0x…) or a passkey account number (12, or #12).
   function parseReviewer(v) { v = String(v || "").trim(); if (isAddr(v) && !isZero(v)) return {wallet: v, passkey: 0n}; const m = /^#?\s*(\d{1,12})$/.exec(v); if (m && BigInt(m[1]) > 0n) return {wallet: ZERO, passkey: BigInt(m[1])}; throw new Error("Enter the reviewer's wallet address (0x…) or their passkey account number."); }
   const partyTuple = r => [r.wallet, r.passkey];
@@ -381,15 +431,15 @@
       : !has ? "No reviewer yet. If you and the other side answer any question differently, you must agree on a neutral person to decide it. The reviewer can use a passkey and does not need a wallet."
       : !myOk ? `The other side proposed <b>${whoHtml(r)}</b>. Check the terms below, then approve exactly that.` : `You proposed <b>${whoHtml(r)}</b>. Waiting for the other side to approve.`;
     const text = has && termsKnown ? recallTerms(c.termsHash) : "";
-    box.innerHTML = `<div class="note"><b>Reviewer.</b> ${status}</div>${has ? termsCard(c.termsHash, text) : ""}
-      ${has && !myOk && !locked ? `<div class="card"><p class="small">${termsKnown ? "Paste the terms text you were sent. It must match what is recorded, or you cannot approve." : "No fee terms were recorded for this appointment."}</p>${termsKnown ? `<textarea class="ap-paste" rows="5" style="width:100%" placeholder="LGtie reviewer appointment…">${esc(text)}</textarea><p class="small ap-check"></p>` : ""}<div class="row"><button class="btn small" data-ap="approve" type="button">Approve ${esc(whoIs(r))} and these terms</button></div></div>` : ""}
+    box.innerHTML = `<div class="note"><b>Reviewer.</b> ${status}</div><div class="ap-tc">${has ? termsCard(c.termsHash, text) : ""}</div>
+      ${has && !myOk && !locked ? `<div class="card"><p class="small">${termsKnown ? "These are the fee terms that were proposed. They arrive by themselves and are checked against what is recorded; if they do not appear, paste the text you were sent." : "No fee terms were recorded for this appointment."}</p>${termsKnown ? `<textarea class="ap-paste" rows="5" style="width:100%" placeholder="LGtie reviewer appointment…">${esc(text)}</textarea><p class="small ap-check"></p>` : ""}<div class="row"><button class="btn small" data-ap="approve" type="button">Approve ${esc(whoIs(r))} and these terms</button></div></div>` : ""}
       ${locked ? `<p class="small mute">The reviewer has accepted, so this appointment is locked. Only they can step down.</p>` : form()}<div class="rv-out"></div><div class="rv-info"></div>${has && window.TB_ESCROW ? `<p>${window.TB_ESCROW.linkFor(c.id, V4().cases)}</p>` : ""}`;
     const out = box.querySelector(".rv-out"), run = async fn => { try { out.innerHTML = `<p class="small mute">Follow your device's prompt…</p>`; out.innerHTML = await fn(); const cp = out.querySelector("#cplink"); if (cp) cp.onclick = e => copy(cp.dataset.link, e.target); const ct = out.querySelector("#apcopy"); if (ct) ct.onclick = e => copy(ct.dataset.text, e.target); } catch (e) { out.innerHTML = `<p class="small err">${esc((e && e.message) || String(e))}</p>`; } };
     if (window.TB_DIRECTORY && box.querySelector("#" + inId)) window.TB_DIRECTORY.mountReviewerField(inId, null, box);
 
     const paste = box.querySelector(".ap-paste"), check = box.querySelector(".ap-check");
     const verifyPaste = async () => { if (!paste) return true; const t = paste.value.trim(), ok = !!t && (await hashText(t)) === c.termsHash; if (check) { check.className = "ap-check small " + (t ? (ok ? "ok" : "err") : ""); check.textContent = t ? (ok ? "✓ These are the terms recorded on-chain." : "This text does not match the terms recorded on-chain.") : ""; } if (ok) await rememberTerms(t); return ok; };
-    if (paste) { paste.oninput = verifyPaste; verifyPaste(); }
+    if (paste) { paste.oninput = verifyPaste; verifyPaste(); autoTerms(c.termsHash, paste, box.querySelector(".ap-tc")); }
     box.querySelectorAll("[data-ap]").forEach(b => b.onclick = () => run(async () => {
       if (b.dataset.ap === "approve") {
         if (termsKnown && !(await verifyPaste())) throw new Error("Paste the exact terms text first: it has to match what is recorded on-chain.");
@@ -398,7 +448,7 @@
       }
       const rv = parseReviewer(box.querySelector("#" + inId).value), arrangement = box.querySelector(".ap-arr").value;
       if (rv.passkey > 0n && (rv.passkey === c.filer.passkey || rv.passkey === c.decider.passkey)) throw new Error("The reviewer cannot be one of the two sides.");
-      const amt = box.querySelector(".ap-amt").value.trim(); if (arrangement !== "volunteer" && !/^\d{1,6}(\.\d{1,6})?$/.test(amt)) throw new Error("Enter the reviewer's fee as a number of USDT, for example 20 (or choose volunteer)."); const t = apptText({caseId: c.id, who: whoIs(rv), arrangement, amount: amt}), th = await rememberTerms(t);
+      const amt = box.querySelector(".ap-amt").value.trim(); if (arrangement !== "volunteer" && !/^\d{1,6}(\.\d{1,6})?$/.test(amt)) throw new Error("Enter the reviewer's fee as a number of USDT, for example 20 (or choose volunteer)."); const t = apptText({caseId: c.id, who: whoIs(rv), arrangement, amount: amt}), th = await rememberTerms(t); publishTerms(t);
       const sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.propose(c.id, asFiler, rv, th), credentialId});
       return packBox(V4().cases, enc("proposeReviewerSigned", ["uint256", "bool", K.PARTY, "bytes32", K.SIGAUTH], [c.id, asFiler, partyTuple(rv), th, sg]), "Propose " + whoIs(rv) + " as the reviewer for case #" + c.id, ZERO)
         + `<div class="card"><p class="small"><b>Send this text to the other side and to the reviewer.</b> They need it to approve and to accept: its fingerprint is what is recorded.</p><textarea readonly rows="6" style="width:100%">${esc(t)}</textarea><div class="row"><button class="btn small ghost" id="apcopy" type="button" data-text="${esc(t)}">Copy the terms</button></div></div>`;
@@ -413,7 +463,7 @@
     const ready = c.filerOk && c.deciderOk, canDecide = c.status === 1 && ready && (c.accepted || !c.acceptRequired);
     div.innerHTML = `<h3>Case #${c.id}: ${esc(P.name)} <span class="badge">you are the reviewer</span></h3><p><span class="badge${c.status === 2 ? " ok" : ""}">${esc(STATUS[c.status])}</span> <span class="small mute">${c.status === 1 ? "You have until " + when(c.reviewBy) + " to decide." : ""}</span></p>
       <p class="small">${!ready ? "The two sides have not both approved you yet." : c.accepted ? "You accepted this appointment." : "Both sides approved you. Check the terms, then accept."}</p>${window.TB_ESCROW && window.TB_ESCROW.linkFor(c.id, V4().cases) && !c.volunteer ? `<p class="small">Your fee is paid through escrow: the business puts it in, and you are paid when you decide. <a href="#escrow/${c.id}">Name where you want to be paid</a> (any address, even an exchange deposit address).</p>` : ""}
-      ${c.termsHash !== ZERO32 ? `<div class="card"><p class="small">Paste the fee terms you were sent. They must match what is recorded.</p><textarea class="ap-paste" rows="5" style="width:100%">${esc(text)}</textarea><p class="small ap-check"></p></div>` : ""}
+      ${c.termsHash !== ZERO32 ? `<div class="card"><p class="small">The fee terms you are accepting. They arrive by themselves and are checked against what is recorded; if they do not appear, paste the text you were sent.</p><textarea class="ap-paste" rows="5" style="width:100%">${esc(text)}</textarea><p class="small ap-check"></p></div>` : ""}
       ${ready && !c.accepted && c.acceptRequired ? `<p class="small ap-feest"></p><div class="row"><button class="btn" data-rc="accept" type="button" disabled>Accept this appointment</button><button class="btn ghost" data-rc="decline" type="button">Step down</button></div>` : ""}
       ${canDecide ? `<h4>Decide the questions they answered differently</h4><div class="qs">${P.questions.map((q, i) => dis[i] ? `<div class="q"><div class="t">${i + 1}. ${esc(q.text)}</div><div class="yn" data-i="${i}"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div></div>` : "").join("")}</div>
         <label class="field"><span>Your reasons, in plain words (at least 20 characters). Both sides can read them.</span><textarea class="rc-why" rows="4" maxlength="1000"></textarea></label>
@@ -423,25 +473,36 @@
     const out = div.querySelector(".rc-out"), paste = div.querySelector(".ap-paste"), check = div.querySelector(".ap-check"), vals = {};
     const verify = async () => { if (!paste) return true; const t = paste.value.trim(), ok = !!t && (await hashText(t)) === c.termsHash; if (check) { check.className = "ap-check small " + (t ? (ok ? "ok" : "err") : ""); check.textContent = t ? (ok ? "✓ These are the terms recorded on-chain." : "This text does not match the terms recorded on-chain.") : ""; } if (ok) await rememberTerms(t); return ok; };
     const isVol = () => /^Fee: none \(the reviewer volunteers\)$/m.test(paste ? paste.value : recallTerms(c.termsHash));
+    let feeEsc = null;
     const feeGate = async () => {
       const st = div.querySelector(".ap-feest"), btn = div.querySelector('[data-rc="accept"]'); if (!st || !btn) return;
-      if (c.termsHash !== ZERO32 && !(await verify())) { st.className = "small ap-feest mute"; st.textContent = "Paste the fee terms you were sent above to continue."; btn.disabled = true; return; }
+      if (c.termsHash !== ZERO32 && !(await verify())) { st.className = "small ap-feest mute"; st.textContent = "Fetching the fee terms… (or paste the text you were sent above)."; btn.disabled = true; return; }
       if (isVol()) { st.className = "small ap-feest"; st.textContent = "You volunteer: there is no fee."; btn.disabled = false; return; }
       const e = window.TB_ESCROW ? await window.TB_ESCROW.forCase(c.id, r, c.termsHash).catch(() => null) : null;
       const ok = e && e.state === 1 && e.funded === e.amount;
+      feeEsc = ok ? e : null;
       st.className = "small ap-feest" + (ok ? " ok" : ""); st.innerHTML = ok ? `✓ Your fee (${window.TB_ESCROW.money(e.amount)}) is locked in escrow. You are paid when you decide.` : `Waiting for the business to put your fee in escrow${e ? ` (${window.TB_ESCROW.money(e.funded)} of ${window.TB_ESCROW.money(e.amount)} so far)` : ""}. You can accept once it is locked. <a href="#escrow/${c.id}">See the escrow</a>`;
       btn.disabled = !ok;
+      if (ok && isZero(e.payout) && !div.querySelector(".rc-payto")) st.insertAdjacentHTML("afterend", `<label class="field" style="margin-top:8px"><span>Where should your fee be paid? Any address works, even an exchange deposit address. You sign it together with your acceptance.</span><input type="text" class="rc-payto" placeholder="0x…" autocomplete="off"></label>`);
     };
     if (paste) paste.addEventListener("input", feeGate); feeGate();
-    if (paste) { paste.oninput = verify; verify(); }
+    if (paste) { paste.oninput = verify; verify(); autoTerms(c.termsHash, paste); }
     div.querySelectorAll(".yn").forEach(g => g.querySelectorAll("button").forEach(b => b.onclick = () => { vals[g.dataset.i] = b.dataset.v === "1"; g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String((x.dataset.v === "1") === vals[g.dataset.i]))); }));
     const run = async fn => { try { out.innerHTML = `<p class="small mute">Follow your device's prompt…</p>`; out.innerHTML = await fn(); out.querySelectorAll("[data-cp]").forEach(b => b.onclick = e => copy(b.dataset.link, e.target)); } catch (e) { out.innerHTML = `<p class="small err">${esc((e && e.message) || String(e))}</p>`; } };
-    const pack = (data, summary) => { const link = location.href.split("#")[0] + "#relay/" + packOf(V4().cases, data, summary); return `<div class="note ok-note"><b>Signed.</b> ${esc(summary)}<div class="row"><button class="btn small" data-cp type="button" data-link="${esc(link)}">Copy the link for whoever submits it</button></div></div>`; };
+    const pack = (data, summary, to) => { const t = to || V4().cases, pk = packOf(t, data, summary), link = location.href.split("#")[0] + "#relay/" + pk; relayPost(actsTag(t), {pack: pk});
+      return `<div class="note ok-note"><b>Signed.</b> ${esc(summary)}<br><span class="small mute">It waits on the case page, where the business (or anyone with a wallet) submits it with one tap.</span><div class="row"><button class="btn small ghost" data-cp type="button" data-link="${esc(link)}">Or copy the link for whoever submits it</button></div></div>`; };
     div.querySelectorAll("[data-rc]").forEach(b => b.onclick = () => run(async () => {
       if (b.dataset.rc === "accept") {
         if (c.termsHash !== ZERO32 && !(await verify())) throw new Error("Paste the exact fee terms first, so you know what you are accepting.");
         const vol = isVol(), sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.accept(c.id, r, c.termsHash, vol), credentialId});
-        return pack(enc("acceptAppointmentSigned", ["uint256", "bytes32", "bool", K.SIGAUTH], [c.id, c.termsHash, vol, sg]), "Accept the appointment for case #" + c.id);
+        const html = pack(enc("acceptAppointmentSigned", ["uint256", "bytes32", "bool", K.SIGAUTH], [c.id, c.termsHash, vol, sg]), "Accept the appointment for case #" + c.id);
+        const pt = div.querySelector(".rc-payto"), to = pt ? pt.value.trim() : "";
+        if (!vol && feeEsc && to) {
+          if (!isRealAddr(to)) throw new Error("The address to be paid at does not look right (0x… and 40 characters).");
+          const es = CFG.escrow.address, s2 = await signAction({accountId, consumer: es, payloadHash: K.keccak256(K.encode(["string", "uint256", "address"], ["ESCROW_PAYOUT", feeEsc.i, to])), credentialId});
+          return html + pack(enc("setPayoutSigned", ["uint256", "address", K.SIGAUTH], [feeEsc.i, to, s2]), "Pay my fee for case #" + c.id + " at " + short(to), es);
+        }
+        return html;
       }
       if (b.dataset.rc === "decline") { const sg = await signAction({accountId, consumer: V4().cases, payloadHash: K.payload.appt.decline(c.id, r, c.termsHash), credentialId}); return pack(enc("declineAppointmentSigned", ["uint256", K.SIGAUTH], [c.id, sg]), "Step down from case #" + c.id); }
       const need = dis.map((d, i) => d ? i : -1).filter(i => i >= 0); if (need.some(i => vals[i] === undefined)) throw new Error("Answer every question they disagreed on.");
@@ -654,6 +715,9 @@
       <div class="row" id="acts"></div><div id="amsg" class="small"></div><div class="card" id="cases"><h3>Cases under this agreement</h3><p class="small mute">Reading from X Layer…</p></div>`;
     bindReviewerInvite();
     if ($("#tellshare") && window.TB_DEAL) { const ln = appPage() + "#mine"; window.TB_DEAL.bindShare("tellshare", `I have set up our agreement on LGtie. Open ${ln} on your phone, tap "Find my cases with my passkey" and accept it.`); }
+    { const pa = document.createElement("div"); pa.id = "pendacts"; ($("#acts") ? $("#acts").closest(".card") || $("#acts") : main).insertAdjacentElement("beforebegin", pa);
+      let OPEN = ""; try { OPEN = selOf("openFromAgreementSigned", ["uint256", "bytes32", "bool", K.SIGAUTH]); } catch (e) {}
+      pendingActs(pa, [V4().agreements, V4().cases], o => word0(o.data) === BigInt(id) && ((o.to.toLowerCase() === V4().agreements.toLowerCase()) || (o.to.toLowerCase() === V4().cases.toLowerCase() && o.data.startsWith(OPEN))), () => pkAgreement(id)); }
     const acts = $("#acts"), me = W().account();
     const add = (label, cls, fn) => { const b = document.createElement("button"); b.className = "btn " + cls; b.type = "button"; b.textContent = label; b.onclick = async () => { try { await needWallet(); $("#amsg").className = "small mute"; $("#amsg").textContent = "Confirm in your wallet…"; await fn(); } catch (e) { $("#amsg").className = "small err"; $("#amsg").textContent = (e && e.message) || String(e); } }; acts.appendChild(b); };
     if (!inForce && !a.cancelled && a.proposer.wallet !== ZERO) add("Withdraw the proposal", "ghost", async () => { await W().send(V4().agreements, enc("cancel", ["uint256"], [Number(id)])); pkAgreement(id); });
@@ -692,10 +756,12 @@
       ${reasons.length ? `<div class="card" id="rvreasons"><h3>Reviewer's reasons</h3>${reasons.map(r => `<p>“${esc(r.note)}”</p><p class="small mute">The full written statement is kept by the reviewer. Its fingerprint is <code>${r.hash.slice(0, 18)}…</code>; drop the file you were sent below to check it is identical and to see which evidence it lists.</p>`).join("")}</div>` : c.status === 2 ? `<div class="note" id="rvreasons">The reviewer recorded no written reasons for this decision.</div>` : ""}
       ${ev.length ? `<div class="card"><h3>Evidence</h3><p class="small mute">Only fingerprints are recorded. Nothing is uploaded: the files stay with the people who share them.</p><table class="ctab"><thead><tr><th>About</th><th>By</th><th>Note</th><th>Fingerprint</th></tr></thead><tbody>${ev.map(e => `<tr class="evrow" data-h="${e.hash}"><td>${esc(qlabelV4(e.question))}</td><td data-l="By">${evWho(e)}</td><td data-l="Note">${esc(e.note)}</td><td data-l="Fingerprint"><code>${e.hash.slice(0, 12)}…</code></td></tr>`).join("")}</tbody></table><div id="fchk"></div></div>` : ""}
       ${live && !blind && !isZero(c.reviewer) && !RV.isReviewer(W().account(), cc) && !c.v8 ? reviewerInviteCard(`You are the neutral reviewer for case #${id} (${P.name}) on LGtie. ${c.status === 1 ? "The two sides disagree on some answers and the case is waiting for you." : "The two sides are still answering. If they disagree, the case will wait for you."} Open ${siteBase()}#pk/case/${id}/decide, connect your wallet and decide only the questions they disagree on. You will write your reasons and confirm you have no conflict of interest. You pay a small network fee. Nothing is held in escrow.`, c.status === 1 ? "The case is waiting for the reviewer. They get no notification, so send them this." : "Send this so the reviewer is ready if the sides disagree.") : ""}
-      <div class="card" id="wal"></div><div id="cmsg" class="small"></div>`;
+      <div id="pendacts"></div><div class="card" id="wal"></div><div id="cmsg" class="small"></div>`;
     bindReviewerInvite();
     if ($("#shownames")) $("#shownames").onclick = () => { namesFor2 = Number(id); pkCase(id); };
     if ($("#fchk") && window.TB_CASES && window.TB_CASES.mountFileCheck) window.TB_CASES.mountFileCheck($("#fchk"), ev, q => q === 255 ? "the whole case" : "question " + (q + 1));
+    if (live) { let OPEN = ""; try { OPEN = selOf("openFromAgreementSigned", ["uint256", "bytes32", "bool", K.SIGAUTH]); } catch (e) {}
+      pendingActs($("#pendacts"), [V4().cases], o => o.to.toLowerCase() === V4().cases.toLowerCase() && word0(o.data) === BigInt(id) && !o.data.startsWith(OPEN), () => pkCase(id)); }
     const wal = $("#wal"), msg = $("#cmsg"), act = (fn, rerender) => async () => { try { await needWallet(); msg.className = "small mute"; msg.textContent = rerender === false ? "" : "Confirm in your wallet…"; await fn(); if (rerender !== false) await pkCase(id); } catch (e) { msg.className = "small err"; msg.textContent = (e && e.message) || String(e); } };
     // Who is looking? Read the connected wallet without a prompt (eth_accounts), and show only what that person can do.
     const lc = x => String(x || "").toLowerCase(), expired = (c.status === 0 && Date.now() / 1000 > c.answerBy) || (c.status === 1 && Date.now() / 1000 > c.reviewBy);
@@ -760,5 +826,5 @@
     };
   }
 
-  window.TB_PASSKEYS = {usage: async () => deployed() ? {agreements: [...(await scan(V4().agreements, readAgreement)), ...(await legacyAgreements())], cases: [...(await scan(V4().cases, readCase)), ...(await legacyCases())]} : null, inbox, all: pkAll, join, mine: mineView, relay, agree: pkAgree,  agreement: pkAgreement, case: pkCase, legacyCase: (id, tag) => { const e = eraOf(tag) || {addr: (CFG.v4 || {}).cases, ag: V2AG()}; LEGACY = {cases: e.addr, agreements: e.ag, agTag: regTag(e.ag)}; return pkCase(id); }, legacyAgreement: (id, tag) => { const ag = tag === "v7" ? (CFG.v7 || {}).agreements : V2AG(), e = OLDER().find(o => same(o.ag, ag)) || {addr: (CFG.v4 || {}).cases}; LEGACY = {cases: e.addr, agreements: ag, agTag: tag === "v7" ? "v7" : "v2"}; return pkAgreement(id); }, canCards, canAppointments, register: pkRegister, findAccount, accountKeys, myPasskey: mine, parseClaim, createPasskey, signAction, packBox};
+  window.TB_PASSKEYS = {usage: async () => deployed() ? {agreements: [...(await scan(V4().agreements, readAgreement)), ...(await legacyAgreements())], cases: [...(await scan(V4().cases, readCase)), ...(await legacyCases())]} : null, inbox, all: pkAll, join, mine: mineView, relay, agree: pkAgree,  agreement: pkAgreement, case: pkCase, legacyCase: (id, tag) => { const e = eraOf(tag) || {addr: (CFG.v4 || {}).cases, ag: V2AG()}; LEGACY = {cases: e.addr, agreements: e.ag, agTag: regTag(e.ag)}; return pkCase(id); }, legacyAgreement: (id, tag) => { const ag = tag === "v7" ? (CFG.v7 || {}).agreements : V2AG(), e = OLDER().find(o => same(o.ag, ag)) || {addr: (CFG.v4 || {}).cases}; LEGACY = {cases: e.addr, agreements: ag, agTag: tag === "v7" ? "v7" : "v2"}; return pkAgreement(id); }, canCards, canAppointments, pendingActs, fetchTerms, register: pkRegister, findAccount, accountKeys, myPasskey: mine, parseClaim, createPasskey, signAction, packBox};
 })();

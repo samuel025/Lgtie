@@ -61,7 +61,8 @@ ok("she signs the acceptance and the button is gone, with the waiting status sho
 ok("her phone posts it to the business's inbox automatically", await until(async () => /Sent to the other side's inbox \(1 relay\)/.test(await T("#inboxst"))), await T("#packbox"));
 const acceptLink = await p.$eval("#cplink", e => e.dataset.link);
 ok("the copy link is still there as a fallback and is a relay pack, not a secret", /#relay\/[A-Za-z0-9_-]+$/.test(acceptLink));
-ok("the relay holds one event tagged for the business and nothing readable beyond the signed action", relay.size() === 1 && relay.events[0].tags.some(x => x[1] === "lgtie-in-" + BUSINESS.toLowerCase()) && JSON.parse(relay.events[0].content).pack === acceptLink.split("#relay/")[1]);
+{ const inbox = relay.events.filter(e => e.tags.some(x => x[1] === "lgtie-in-" + BUSINESS.toLowerCase())), others = relay.events.filter(e => !inbox.includes(e));
+ok("the relay holds one event for the business's inbox (plus a copy for the agreement page), and nothing readable beyond the signed action", inbox.length === 1 && JSON.parse(inbox[0].content).pack === acceptLink.split("#relay/")[1] && others.every(e => e.tags.some(x => /^lgtie-acts-/.test(x[1])) && JSON.parse(e.content).pack === acceptLink.split("#relay/")[1])); }
 
 // ---- 4. The business opens its inbox and submits with one click. It costs her nothing.
 await as(RELAYER, "#inbox"); await p.click("#ibc").catch(() => {}); await w(1500);

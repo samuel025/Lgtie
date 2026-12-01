@@ -18,7 +18,7 @@
   // ---------- reading ----------
   async function readCase(id) {
     const w = words(await call(CASES(), enc("get", ["uint256"], [id])));
-    return {id, filer: {wallet: addrOf(w[1]), passkey: w[2]}, decider: {wallet: addrOf(w[3]), passkey: w[4]}, reviewer: {wallet: addrOf(w[5]), passkey: w[6]}, disputed: w[19], accepted: w[24] === 1n, volunteer: w[25] === 1n, termsHash: "0x" + w[27].toString(16).padStart(64, "0"), status: Number(w[32])};
+    return {id, filer: {wallet: addrOf(w[1]), passkey: w[2]}, decider: {wallet: addrOf(w[3]), passkey: w[4]}, reviewer: {wallet: addrOf(w[5]), passkey: w[6]}, disputed: w[19], accepted: w[24] === 1n, volunteer: w[25] === 1n, termsHash: "0x" + w[27].toString(16).padStart(64, "0"), status: Number(w[32]), agreementId: Number(w[10])};
   }
   async function readEscrow(i) {
     const w = words(await call(ES().address, enc("get", ["uint256"], [i])));
@@ -36,6 +36,14 @@
     return out;
   }
 
+  async function suggestedFee(c) {
+    try { let t = localStorage.getItem("lgtie.terms." + c.termsHash) || ""; if (!t && !/^0x0+$/.test(c.termsHash) && window.TB_PASSKEYS && window.TB_PASSKEYS.fetchTerms) t = await window.TB_PASSKEYS.fetchTerms(c.termsHash);   // the terms travel by themselves
+      const m = /^Fee: (\d+(?:\.\d+)?) USDT/m.exec(t || ""); if (m) return m[1]; } catch (e) {}
+    try { const C8 = window.TB_CARDS, all = JSON.parse(localStorage.getItem("lgtie.cards") || "{}");
+      for (const C of Object.values(all)) { const d = window.TB_DEAL.parseDeal(C.d).deal; if (!d || !d.f) continue;
+        const r = await W().rpc("eth_call", [{to: (CFG.v9 || CFG.v8).agreements, data: enc("anchoredAs", ["bytes32"], [C8.digestOf(C)])}, "latest"]); if (Number(BigInt(r)) === c.agreementId) return d.f; } } catch (e) {}
+    return "";
+  }
   // ---------- writing (each is a transaction the person confirms in their wallet) ----------
   async function approveIfNeeded(amount, say) {
     const me = W().account() || await W().connect(), allowed = words(await call(TOKEN(), enc("allowance", ["address", "address"], [me, ES().address])))[0];
@@ -76,13 +84,21 @@
         <p class="small es-msg"></p></div>`;
     }));
     const noTerms = /^0x0+$/.test(c.termsHash);
-    const createForm = noTerms && !namedOk() && hasRv && open ? `<p class="small">This reviewer has no fee terms recorded on the case, and the escrow contract on this site cannot hold a fee for them yet. Pay them directly.</p>` : hasRv && open && !(c.accepted && c.volunteer) ? `<div class="card"><h3 style="margin-top:0">Hold the reviewer's fee in escrow (for the business)</h3><p class="small">For the reviewer: ${esc(who(c.reviewer))}${/^0x0+$/.test(c.termsHash) ? ", named in your agreement (agree the amount with them first; the amount you set here is the fee everyone sees)" : c.accepted ? " (accepted)" : ""}. If the reviewer changes before they accept, the escrow refunds everyone. The business puts the fee in with its wallet. If the reviewer decides, it goes to them; if not, the business gets it back.</p>
-      <div class="row"><input type="text" id="es-new" placeholder="Fee in USDT, e.g. 20" style="max-width:200px"><button class="btn" id="es-create" type="button">Create the escrow</button><span id="es-cmsg" class="small"></span></div></div>`
+    const createForm = noTerms && !namedOk() && hasRv && open ? `<p class="small">This reviewer has no fee terms recorded on the case, and the escrow contract on this site cannot hold a fee for them yet. Pay them directly.</p>` : hasRv && open && !(c.accepted && c.volunteer) && !list.some(e => e.state === 1 && e.reviewer.wallet.toLowerCase() === c.reviewer.wallet.toLowerCase() && e.reviewer.passkey === c.reviewer.passkey && e.termsHash.toLowerCase() === c.termsHash.toLowerCase()) ? `<div class="card"><h3 style="margin-top:0">Hold the reviewer's fee in escrow (for the business)</h3><p class="small">For the reviewer: ${esc(who(c.reviewer))}${/^0x0+$/.test(c.termsHash) ? ", named in your agreement (agree the amount with them first; the amount you set here is the fee everyone sees)" : c.accepted ? " (accepted)" : ""}. If the reviewer changes before they accept, the escrow refunds everyone. The business puts the fee in with its wallet. If the reviewer decides, it goes to them; if not, the business gets it back.</p>
+      <div class="row"><input type="text" id="es-new" inputmode="decimal" placeholder="Fee in USDT, e.g. 20" style="max-width:200px"><button class="btn" id="es-create" type="button">Put the fee in escrow</button><span id="es-cmsg" class="small"></span></div><p class="small mute">Your wallet asks you to confirm three times: create the escrow, allow exactly this amount, and put it in.</p></div>`
       : !hasRv ? `<p class="small">No reviewer is proposed on this case yet. Propose one first; an escrow is bound to one appointment.</p>` : !open ? "" : `<p class="small">The reviewer volunteered, so there is no fee to hold.</p>`;
     if (stale()) return;
-    $("#es-body").innerHTML = (cards.length ? cards.join("") : `<p class="small mute">No escrow for this case yet.</p>`) + createForm;
+    $("#es-body").innerHTML = `<div id="es-pend"></div>` + (cards.length ? cards.join("") : `<p class="small mute">No escrow for this case yet.</p>`) + createForm;
+    if (window.TB_PASSKEYS && window.TB_PASSKEYS.pendingActs && list.length) { const ids = new Set(list.map(e => BigInt(e.i))); window.TB_PASSKEYS.pendingActs($("#es-pend"), [ES().address], o => o.to.toLowerCase() === ES().address.toLowerCase() && ids.has(BigInt("0x" + o.data.slice(10, 74))), () => page(caseIdStr)); }
     const reload = () => page(caseIdStr);
-    if ($("#es-create")) $("#es-create").onclick = async () => { const m = $("#es-cmsg"); try { const amt = toUnits($("#es-new").value); if (amt > BigInt(ES().cap || 0)) throw new Error("That is above the cap of " + money(BigInt(ES().cap || 0)) + "."); m.className = "small mute"; m.textContent = "Confirm in your wallet…"; await W().connect(); await tx(enc("create", ["uint256", "uint256"], [caseId, amt])); reload(); } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); } };
+    if ($("#es-new") && !$("#es-new").value) suggestedFee(c).then(f => { if (f && $("#es-new") && !$("#es-new").value) $("#es-new").value = f; });
+    if ($("#es-create")) $("#es-create").onclick = async () => { const m = $("#es-cmsg"), say = t => { m.className = "small mute"; m.textContent = t; }; $("#es-create").disabled = true;
+      try { const amt = toUnits($("#es-new").value); if (amt > BigInt(ES().cap || 0)) throw new Error("That is above the cap of " + money(BigInt(ES().cap || 0)) + ".");
+        await W().connect(); say("Step 1 of 3: confirm creating the escrow…"); const rc = await tx(enc("create", ["uint256", "uint256"], [caseId, amt]));
+        const lg = rc.logs.find(l => l.address.toLowerCase() === ES().address.toLowerCase() && l.topics.length > 1); if (!lg) { reload(); return; }
+        const i = Number(BigInt(lg.topics[1])); await approveIfNeeded(amt, t => say("Step 2 of 3: " + t)); say("Step 3 of 3: confirm putting it in…");
+        await tx(enc("fund", ["uint256", "uint256"], [i, amt])); reload();
+      } catch (e) { m.className = "small err"; m.textContent = (e && e.message) || String(e); $("#es-create").disabled = false; } };
     main.querySelectorAll("[data-es]").forEach(b => b.onclick = async () => {
       const card = b.closest(".escard"), m = card.querySelector(".es-msg"), i = Number(b.dataset.i), say = t => { m.className = "small es-msg mute"; m.textContent = t; };
       try {
