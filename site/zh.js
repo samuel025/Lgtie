@@ -1215,9 +1215,14 @@ window.TB_ZH = {
  "Cases between two wallets are on": "两个钱包之间的案件在",
  "the wallet case page": "钱包案件页面",
  "to make one.": "来创建一份。",
+ "Where should your fee be paid?": "你的费用应付到哪里？",
+ "The business has not put your fee in escrow yet. Once it is locked, you can accept the appointment, and you are paid when you decide.": "商家尚未把你的费用放入托管。费用锁定后，你就可以接受委任，做出决定后即可收到费用。",
+ "The business pays the reviewer's fee through this escrow. You pay nothing.": "审核人的费用由商家通过此托管支付。你无需付费。",
  "Version history": "版本历史"
 },
   patterns: [
+  [/^Your fee for case #(\d+)$/, "你在案件 #{1} 的费用"],
+  [/^The reviewer's fee for case #(\d+)$/, "案件 #{1} 的审核人费用"],
   [/^On earlier contracts \((\d+)\)$/, "旧版合约上（{1}）"],
   [/^Signed steps waiting to be submitted \((\d+)\)$/, "等待提交的已签名操作（{1}）"],
   [/^Step 2 of 3: (.+)$/, "第 2 步（共 3 步）：{1}"],
