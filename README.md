@@ -100,6 +100,8 @@ Other entries also compile rules to TapeOut circuits; we do not claim to be firs
 ## Features
 
 **For a business**
+- **Submit from the case page.** Every step the customer or reviewer signs waits on the case, agreement or escrow page under "Signed steps waiting to be submitted"; the business taps **Submit with my wallet**. No links to pass around.
+- **One button to pay the reviewer.** **Put the fee in escrow** creates the escrow, allows exactly the fee and puts it in, with the amount filled in from the agreed terms or the deal link.
 - **Rule builder.** Write questions and rules in a guided builder (a click-to-cycle grid), test them, and publish with one click. A built-in rule check warns about vague wording, missing evidence and rules that can never fire.
 - **Templates.** Second-hand sale, freelance milestone, rental deposit, bug bounty and warranty, each with a free checker and a message to send the other side.
 - **Formal proof.** The compiled circuit is proved equal to your written rules for every possible set of answers, and can be checked again from the circuit stored on X Layer.
@@ -116,12 +118,16 @@ Other entries also compile rules to TapeOut circuits; we do not claim to be firs
 - **No wallet.** Join with a passkey (the fingerprint, face or PIN that unlocks your phone) and approve each step on your own device.
 - **Check a claim** and see the result and the reason, with nothing to install.
 - **My signed deals.** Agreement cards you have signed are saved on your phone, with whether each has been recorded on X Layer.
+- **My cases, in order of what needs you.** A "Needs you now" list at the top (answer case #2, accept agreement #4, decide as reviewer), open cases before closed ones, and a short summary per agreement with the reviewer shown by name. The phone remembers its account, so the list appears without a passkey prompt, and a small count on the My cases menu link says how many things are waiting. It warns before a second case is opened under the same agreement.
+- **Start a dispute from the card.** Once a signed deal card is recorded on X Layer, its page offers **Start the dispute with my passkey** right there; the page notices by itself when someone records it.
+- **Nothing to paste.** When a reviewer is appointed after a dispute starts, the fee terms reach both sides and the reviewer by themselves and are checked against the fingerprint on-chain before anyone approves or accepts.
 - **A receipt** for any decided case: a one-page record of who answered what and who settled each question, printable as a PDF.
 
 **For a reviewer**
 - **A decision form** where the reviewer sees only the questions the sides disagree on, and must write reasons and declare no conflict of interest before deciding.
 - **No wallet needed.** A reviewer can use only a passkey: sign a profile at `#reviewer/passkey`, list in the directory, accept an appointment and decide by signature, while anyone with a wallet submits.
 - **Paid if they decide.** The reviewer's Accept button stays locked, saying "Waiting for the business to put your fee in escrow", until the fee is fully funded (or the terms say they volunteer). Once they decide, anyone settles and the fee goes to their payout address. Both sides see the fee's status on the case: locked, paid, or returned.
+- **Named payout at acceptance.** A reviewer who uses only a passkey names where to be paid (any address, even an exchange deposit address) on the same screen where they accept, and signs both in one visit.
 - **Registered by a link, not a code.** A reviewer who makes a passkey gets a link to send to whoever registers them (`#pk/register/…`): they tap it and press one button. Customers never need this, because signing a deal link creates their account when the card is recorded.
 - **A named profile**, signed with their wallet or passkey, with a declaration of any relationship to the people they may judge. It shows next to their address on agreements, cases and receipts, and in a "who will decide?" box shown before anyone accepts an agreement.
 - **An evidence list** the reviewer's statement can be checked against, to show which evidence existed before the decision.
