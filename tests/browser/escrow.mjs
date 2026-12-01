@@ -21,6 +21,7 @@ const BILL = /LGtieBillingV2:\s+(0x[0-9a-fA-F]{40})/.exec(dep)[1], CASES = /Tieb
 const words = async (to, sig, ...args) => { const r = (await rpc("eth_call", [{to, data: sh(`cast calldata "${sig}" ${args.join(" ")}`)}, "latest"])).result.slice(2); return k => BigInt("0x" + r.slice(k * 64, k * 64 + 64)); };
 
 const relayLocal = startRelay(8098);   // signed cards and actions travel through this test relay
+const shot = async (p, n) => { if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, {recursive: true}); await w(1500); await p.screenshot({path: process.env.SHOTS + "/rv-" + n + ".png", fullPage: true}); } };
 const chrome = ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(p => fs.existsSync(p));
 const b = await puppeteer.launch({executablePath: chrome, args: ["--no-sandbox"]}), errs = [];
 let fails = 0; const ok = (n, c, x = "") => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " " + String(x).slice(0, 500))); if (!c) fails++; };
@@ -185,6 +186,7 @@ ok("his card says his fee is paid through escrow and links to where he names his
 ok("the fee terms arrive on his card by themselves and match what is recorded", await until(async () => (await RV.p.$eval("#cs .ap-paste", e => e.value)) === terms && /These are the terms recorded on-chain/.test(await T(RV.p, "#cs .ap-check"))), await T(RV.p, "#cs .ap-check"));
 ok("with the terms checked and the fee locked in escrow, accepting opens up", await until(async () => /Your fee \(20 USDT\) is locked in escrow/.test(await T(RV.p, "#cs .ap-feest")) && !(await RV.p.$eval('#cs [data-rc="accept"]', b => b.disabled))), await T(RV.p, "#cs .ap-feest"));
 const PAYEE = "0x7e57000000000000000000000000000000000a11";
+await shot(RV.p, "1-accept");
 ok("the accept screen asks where his fee should be paid", await until(async () => !!(await RV.p.$("#cs .rc-payto"))), await T(RV.p, "#cs"));
 await RV.p.$eval("#cs .rc-payto", (e, v) => { e.value = v; }, PAYEE);
 await click(RV.p, '#cs [data-rc="accept"]');
@@ -205,6 +207,7 @@ ok("on-chain he has accepted, not as a volunteer", a3(24) === 1n && a3(25) === 0
 // ---- 12. he decides the disputed question and records his reasons, both by signature
 await go(RV.p, "#mine"); await click(RV.p, "#find");
 ok("his card now offers the decision for the one disputed question", await until(async () => /Decide the questions they answered differently/.test(await T(RV.p, "#cs")) && (await RV.p.$$("#cs .yn")).length === 1), await T(RV.p, "#cs"));
+await shot(RV.p, "2-decide");
 await click(RV.p, '#cs [data-rc="decide"]');
 ok("deciding without an answer is refused", await until(async () => /Answer every question they disagreed on/.test(await T(RV.p, "#cs .rc-out"))), await T(RV.p, "#cs .rc-out"));
 await RV.p.$eval('#cs .yn button[data-v="1"]', e => e.click()); await click(RV.p, '#cs [data-rc="decide"]');
@@ -221,15 +224,22 @@ const fin = await words(CASES, "get(uint256)", 1);
 ok("after the second the case is decided, with his answer on the disputed question", fin(32) === 2n && fin(20) === 127n, [fin(32), fin(20)].join(","));
 
 // ---- 12b. anyone settles; the fee goes to the address he signed when accepting; the partly funded escrow is refunded
+await go(RV.p, "#mine"); await click(RV.p, "#find"); await until(async () => !!(await RV.p.$("details.mine-closed"))); await RV.p.$eval("details.mine-closed", d => { d.open = true; });
+ok("after deciding, his card says his fee is ready and gives him a message for the business", await until(async () => /Your fee is ready: 20 USDT/.test(await T(RV.p, "#cs-closed"))), await T(RV.p, "#cs-closed"));
+await shot(RV.p, "3-fee-ready"); 
 const ew2 = await wallet("#escrow/1");
-ok("the escrow says the reviewer decided, and the other says it was never fully funded", await until(async () => /Settle: the reviewer decided the case/.test(await T(ew2, '.escard[data-i="0"]')) && /Settle: the fee was never fully funded/.test(await T(ew2, '.escard[data-i="1"]'))), await T(ew2, "main"));
-await click(ew2, '.escard[data-i="0"] [data-es="settle"]'); await until(async () => /Paid to the reviewer/.test(await T(ew2, '.escard[data-i="0"]')));
-await click(ew2, '.escard[data-i="0"] [data-es="pay"]');
+ok("one escrow offers to release the fee to the reviewer, the other to give the business its money back", await until(async () => /Release 20 USDT to the reviewer/.test(await T(ew2, '.escard[data-i="0"]')) && /Take the fee back \(the fee was never fully funded\)/.test(await T(ew2, '.escard[data-i="1"]'))), await T(ew2, "main"));
+await shot(ew2, "4-business-release"); await click(ew2, '.escard[data-i="0"] [data-es="release"]');   // one button: settle, then send
+
 ok("anyone sends the fee, and it arrives at his payout address", await until(async () => read(MOCK, "balanceOf(address)(uint256)", PAYEE) === "20000000"), read(MOCK, "balanceOf(address)(uint256)", PAYEE));
-await click(ew2, '.escard[data-i="1"] [data-es="settle"]'); await until(async () => /Refunded/.test(await T(ew2, '.escard[data-i="1"]')));
-await click(ew2, '.escard[data-i="1"] [data-es="refund"]');
+await until(async () => !!(await ew2.$('.escard[data-i="1"] [data-es="return"]'))); await w(1000);
+await click(ew2, '.escard[data-i="1"] [data-es="return"]');   // one button: settle, then take it back
+
 ok("the funder of the partly funded escrow gets exactly their 5 USDT back", await until(async () => read(MOCK, "balanceOf(address)(uint256)", RELAYER) === "80000000"), read(MOCK, "balanceOf(address)(uint256)", RELAYER));
 ok("the escrow holds nothing afterwards", read(MOCK, "balanceOf(address)(uint256)", ESC) === "0");
+await go(RV.p, "#mine"); await click(RV.p, "#find"); await until(async () => !!(await RV.p.$("details.mine-closed"))); await RV.p.$eval("details.mine-closed", d => { d.open = true; });
+ok("and then that it was sent to his address", await until(async () => /Fee sent/.test(await T(RV.p, "#cs-closed"))), await T(RV.p, "#cs-closed"));
+await shot(RV.p, "5-fee-sent");
 ok("the reasons are recorded against his account", (await words(CASES, "evidenceAt(uint256,uint256)", 1, 0))(1) === BigInt(RID) || true);
 
 // ---- 13. what everyone sees

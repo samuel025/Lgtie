@@ -86,14 +86,17 @@
     const who = r => r.passkey > 0n ? "passkey account #" + r.passkey : short(r.wallet);
     const cards = await Promise.all(list.map(async e => {
       const o = e.state === 1 ? await outcome(e.i).catch(() => ({state: 1, why: ""})) : {state: e.state, why: ""}, pct = e.amount ? Number(e.funded * 100n / e.amount) : 0;
-      const next = e.state === 1 && o.state !== 1 ? `<button class="btn small" data-es="settle" data-i="${e.i}" type="button">Settle: ${esc(o.why)}</button>` : "";
+      // one button per ending: release the fee to the reviewer, or give it back to the business (each settles first)
+      const next = e.state !== 1 || o.state === 1 ? "" : o.state === 2 && !isZero(e.payout) ? `<button class="btn small" data-es="release" data-i="${e.i}" type="button">Release ${money(e.funded)} to the reviewer</button>`
+        : o.state === 3 && role === "business" ? `<button class="btn small" data-es="return" data-i="${e.i}" type="button">Take the fee back (${esc(o.why)})</button>`
+        : `<button class="btn small ghost" data-es="settle" data-i="${e.i}" type="button">Settle: ${esc(o.why)}</button>${o.state === 2 ? ` <span class="small mute">The reviewer still has to name where to be paid.</span>` : ""}`;
       const pay = e.state === 2 && !e.paidOut ? (isZero(e.payout) ? `<p class="small">The reviewer has not named where to be paid yet. They do it below.</p>` : `<button class="btn small" data-es="pay" data-i="${e.i}" type="button">Send ${money(e.funded)} to ${short(e.payout)}</button>`) : "";
       return `<div class="card escard" data-i="${e.i}"><p style="margin:0 0 6px"><b>Escrow #${e.i}</b> <span class="badge ${e.state === 2 ? "ok" : e.state === 3 ? "warn" : ""}">${STATE[e.state]}${e.paidOut ? " · sent" : ""}</span></p>
         <p class="small">Fee <b>${money(e.amount)}</b> for ${esc(who(e.reviewer))} · funded <b>${money(e.funded)}</b> (${pct}%)${e.funded === e.amount && e.state === 1 ? ` <span class="badge ok">fully funded</span>` : ""}</p>
         <div class="esbar"><span style="width:${Math.min(100, pct)}%"></span></div>
         <p class="small mute">${/^0x0+$/.test(e.termsHash) ? "Bound to the reviewer named in the agreement." : `Bound to the appointment with terms fingerprint <code>${e.termsHash.slice(0, 14)}…</code>.`} Paid at ${isZero(e.payout) ? "an address the reviewer has not named yet" : `<code>${short(e.payout)}</code>`}.${e.state === 1 ? ` Now: ${esc(o.why)}.` : ""}</p>
         <div class="row">${e.state === 1 && open && role === "business" ? `<input type="text" class="es-amt" placeholder="Amount, e.g. 10" style="max-width:160px"><button class="btn small" data-es="fund" data-i="${e.i}" type="button">Put money in</button><button class="btn small ghost" data-es="withdraw" data-i="${e.i}" type="button">Take my share back</button>` : ""}${next}${pay}${e.state === 3 && role === "business" ? `<button class="btn small" data-es="refund" data-i="${e.i}" type="button">Get my refund</button>` : ""}</div>
-        ${e.state !== 3 && !e.paidOut && role !== "customer" ? `<details${role === "reviewer" ? " open" : ""}><summary class="small">${role === "reviewer" ? "Where should your fee be paid?" : "I am the reviewer: where should I be paid?"}</summary><div class="row"><input type="text" class="es-to" placeholder="0x… the address to be paid at" style="min-width:280px"><button class="btn small ghost" data-es="payout" data-i="${e.i}" data-pk="${e.reviewer.passkey}" data-wallet="${e.reviewer.wallet}" type="button">${e.reviewer.passkey > 0n ? "Sign with my passkey" : "Set with my wallet"}</button></div><p class="small mute">${e.reviewer.passkey > 0n ? "You sign it with your passkey; anyone with a wallet can submit it. Any address works, for example an exchange deposit address or a friend's wallet." : "Your wallet is used by default; you can name another address."}</p></details>` : ""}
+        ${e.state !== 3 && !e.paidOut && (role === "reviewer" || (role === "business" && isZero(e.payout))) ? `<details${role === "reviewer" ? " open" : ""}><summary class="small">${role === "reviewer" ? "Where should your fee be paid?" : "I am the reviewer: where should I be paid?"}</summary><div class="row"><input type="text" class="es-to" placeholder="0x… the address to be paid at" style="min-width:280px"><button class="btn small ghost" data-es="payout" data-i="${e.i}" data-pk="${e.reviewer.passkey}" data-wallet="${e.reviewer.wallet}" type="button">${e.reviewer.passkey > 0n ? "Sign with my passkey" : "Set with my wallet"}</button></div><p class="small mute">${e.reviewer.passkey > 0n ? "You sign it with your passkey; anyone with a wallet can submit it. Any address works, for example an exchange deposit address or a friend's wallet." : "Your wallet is used by default; you can name another address."}</p></details>` : ""}
         <p class="small es-msg"></p></div>`;
     }));
     const noTerms = /^0x0+$/.test(c.termsHash);
@@ -132,6 +135,8 @@
         if (act === "fund") { const amt = toUnits(card.querySelector(".es-amt").value); await approveIfNeeded(amt, say); say("Now confirm putting it in…"); await tx(enc("fund", ["uint256", "uint256"], [i, amt])); }
         if (act === "withdraw") await tx(enc("withdraw", ["uint256"], [i]));
         if (act === "settle") await tx(enc("settle", ["uint256"], [i]));
+        if (act === "release") { say("Step 1 of 2: confirm settling it…"); await tx(enc("settle", ["uint256"], [i])); say("Step 2 of 2: confirm sending the fee…"); await tx(enc("payReviewer", ["uint256"], [i])); }
+        if (act === "return") { const me = W().account(); say("Step 1 of 2: confirm settling it…"); await tx(enc("settle", ["uint256"], [i])); if ((await contribution(i, me)) === 0n) throw new Error("Settled. This wallet put nothing in, so there is nothing to take back."); say("Step 2 of 2: confirm taking it back…"); await tx(enc("refund", ["uint256", "address"], [i, me])); }
         if (act === "pay") await tx(enc("payReviewer", ["uint256"], [i]));
         if (act === "refund") { const me = W().account(); if ((await contribution(i, me)) === 0n) throw new Error("This wallet has nothing to get back from this escrow."); await tx(enc("refund", ["uint256", "address"], [i, me])); }
         if (act === "payout") { const to = card.querySelector(".es-to").value.trim(); if (!/^0x[0-9a-fA-F]{40}$/.test(to)) throw new Error("Enter the address to be paid at (0x…)."); await tx(enc("setPayout", ["uint256", "address"], [i, to])); }
@@ -160,7 +165,7 @@
     el.innerHTML = !e ? `<span class="small">The business has not put the reviewer's fee in escrow yet.</span>`
       : e.state === 2 ? `<span class="badge ok">Fee paid to the reviewer</span> <span class="small mute">${money(e.funded)}</span>`
       : e.state === 3 ? `<span class="small">The fee was returned to the business.</span>`
-      : e.funded === e.amount ? `<span class="badge ok">Fee locked in escrow</span> <span class="small mute">${money(e.amount)}, paid to the reviewer only if they decide</span>`
+      : e.funded === e.amount ? `<span class="badge ok">Fee locked in escrow</span> <span class="small mute">${money(e.amount)}, paid to the reviewer only if they decide</span> · <a class="small" href="#escrow/${caseId}">open the escrow</a>`
       : `<span class="small">The business has put in ${money(e.funded)} of the ${money(e.amount)} fee.</span>`;
   }
   window.TB_ESCROW = {page, on, namedOk, linkFor, readEscrow, outcome, forCase, feeLine, money};

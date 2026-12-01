@@ -300,6 +300,11 @@
   function passkeyPage() {
     const main = document.querySelector("#main"), $ = x => main.querySelector(x), P = window.TB_PASSKEYS;
     main.innerHTML = `<h1>Be a reviewer with a passkey</h1><p class="lede">A reviewer decides the questions two people answered differently. You can do it with a passkey and no wallet: you sign, and whoever appoints you or submits your decision pays the small network fee. Your identity is your passkey <b>account</b>, so you keep it if you change phone.</p>
+      <div class="card"><h3 style="margin-top:0">Three steps</h3><ol class="small" style="margin:0;padding-left:20px;line-height:1.8">
+        <li><b>Make a passkey</b> on <a href="#join">Get a passkey</a>. You get a link.</li>
+        <li><b>Get registered:</b> send that link to someone with a wallet (a business you work with, or a friend). They tap it and press one button.</li>
+        <li><b>Sign your profile</b> here and tick "list me", so businesses can find and choose you. You are paid through escrow, or you can volunteer.</li></ol>
+        <p class="small mute" style="margin:8px 0 0">Already registered? Start at step 3: tap the button below.</p></div>
       <div class="card"><div class="row"><button class="btn" id="rpk-find" type="button">Find my account with my passkey</button><a class="btn ghost" href="#join">I need a passkey first</a><span id="rpk-msg" class="small"></span></div></div><div id="rpk-body"></div>
       <p class="small"><a href="#directory">Find a reviewer</a> · <a href="#reviewer">Activity record of every reviewer</a></p>`;
     $("#rpk-find").onclick = async () => {
